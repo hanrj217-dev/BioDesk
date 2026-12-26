@@ -1,0 +1,115 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "date": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "overview": {
+      "type": "string"
+    },
+    "story": {
+      "type": "string"
+    },
+    "selectionNote": {
+      "type": "string"
+    },
+    "papers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "main",
+              "notable"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "journal": {
+            "type": "string"
+          },
+          "publicationDate": {
+            "type": "string"
+          },
+          "doi": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "authors": {
+            "type": "string"
+          },
+          "affiliations": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string"
+          },
+          "methods": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "heading",
+                "body"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "role",
+          "title",
+          "journal",
+          "publicationDate",
+          "doi",
+          "url",
+          "authors",
+          "affiliations",
+          "field",
+          "system",
+          "methods",
+          "sections"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "date",
+    "title",
+    "overview",
+    "story",
+    "selectionNote",
+    "papers"
+  ],
+  "additionalProperties": false
+}

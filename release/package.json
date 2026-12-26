@@ -1,0 +1,8 @@
+{
+  "name": "biodesk-internal-release-tools",
+  "version": "0.3.0",
+  "private": true,
+  "devDependencies": {
+    "@electron/packager": "20.3.0"
+  }
+}

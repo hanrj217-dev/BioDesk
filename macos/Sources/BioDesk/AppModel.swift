@@ -1,0 +1,330 @@
+import SwiftUI
+import AppKit
+import ServiceManagement
+import UniformTypeIdentifiers
+
+@MainActor final class AppModel: ObservableObject {
+    @Published var issues: [Digest] = []
+    @Published var selectedDate: String?
+    @Published var selectedPaperID: String?
+    @Published var state = ReaderState()
+    @Published var messages: [ChatMessage] = []
+    @Published var busy = false
+    @Published var status = "Your research, kept in one place."
+    @Published var error: ErrorReport?
+    @Published var search = ""
+    @Published var filter = "All issues"
+    @Published private(set) var researchInterests = ResearchInterests()
+    @Published private(set) var filterByInterests = false
+    @Published var showResearchInterests = false
+    @Published var showChat = true
+    @Published var showSidebar: Bool = UserDefaults.standard.object(forKey: "showSidebar") as? Bool ?? true
+    @Published var showSettings = false
+    @Published private(set) var readerZoom: Double = 1
+    func setReaderZoom(_ value: Double) { readerZoom = ReaderZoom.clamped(value) }
+    @Published var workflowDraft = ""
+    @Published var workflowNotice = ""
+    @Published var codexConnectionStatus = "Checking Codex connection…"
+    @Published var checkingCodex = false
+    private var connection = CodexConnection()
+    var workflowIsDirty: Bool {
+        guard let store = workflowStore, let saved = try? store.load() else { return false }
+        return workflowDraft != saved
+    }
+    private var workflowStore: WorkflowStore? {
+        library.map { WorkflowStore(library: $0, defaultURL: Resources.directory.appendingPathComponent("digest-instructions.txt")) }
+    }
+    func loadWorkflow() {
+        guard let store = workflowStore else { return }
+        do {
+            workflowDraft = try store.load()
+            workflowNotice = ""
+        } catch { workflowNotice = ErrorReport.from(error).summary }
+    }
+    func saveWorkflow() {
+        guard let store = workflowStore else { return }
+        do {
+            try store.save(workflowDraft)
+            workflowNotice = "Saved locally. Every new daily run receives this workflow."
+        } catch { workflowNotice = ErrorReport.from(error).summary }
+    }
+    func restoreWorkflow() {
+        guard let store = workflowStore else { return }
+        do {
+            workflowDraft = try store.restoreDefault()
+            workflowNotice = "Default workflow restored and saved locally."
+        } catch { workflowNotice = ErrorReport.from(error).summary }
+    }
+    func checkCodexConnection(login: Bool = false, readyCheck: Bool = false) async {
+        guard !checkingCodex else { return }
+        checkingCodex = true
+        codexConnectionStatus = login ? "Waiting for Codex sign-in…" : "Checking Codex connection…"
+        defer { checkingCodex = false }
+        do {
+            let code = try await connection.run(login: login)
+            guard code == 0 else {
+                codexConnectionStatus = CodexConnection.summary(exitStatus: code)
+                return
+            }
+            if readyCheck, let library {
+                _ = try await runner.codex.run(prompt: "Reply with exactly: Connected. Do not use tools.", library: library, model: codexModel, seconds: 120)
+                codexConnectionStatus = "Connected to Codex and ready for BioDesk runs"
+            } else {
+                codexConnectionStatus = CodexConnection.summary(exitStatus: code)
+            }
+        } catch { codexConnectionStatus = ErrorReport.from(error).summary }
+    }
+    @Published var fontSize: Double = UserDefaults.standard.object(forKey: "fontSize") as? Double ?? 16
+    @Published var automatic = UserDefaults.standard.object(forKey: "automatic") as? Bool ?? false
+    @Published var scheduleHour: Int = UserDefaults.standard.object(forKey: "scheduleHour") as? Int ?? 9
+    @Published var scheduleMinute: Int = UserDefaults.standard.object(forKey: "scheduleMinute") as? Int ?? 0
+    @Published var scheduleWeekdays: Set<Int> = Set((UserDefaults.standard.array(forKey: "scheduleWeekdays") as? [Int]) ?? Array(1...7))
+    var digestSchedule: DigestSchedule { DigestSchedule(hour: scheduleHour, minute: scheduleMinute, weekdays: scheduleWeekdays) }
+    @Published var appearance = UserDefaults.standard.string(forKey: "appearance") ?? "System"
+    var library: Library?
+    let runner = EngineRouter()
+    @Published var codexModel = UserDefaults.standard.string(forKey: "codexModel") ?? ""
+    @Published var followUpEngine = FollowUpEngine.saved(UserDefaults.standard.string(forKey: "followUpEngine"))
+    @Published var lmStudioHost = UserDefaults.standard.string(forKey: "lmStudioHost") ?? LMStudioRunner.defaultHost
+    @Published var lmStudioModel = UserDefaults.standard.string(forKey: "lmStudioModel") ?? ""
+    @Published var localModels: [String] = []
+    @Published var loadingModels = false
+    var canAsk: Bool { followUpEngine == .codex ? CodexRunner.executable() != nil : !lmStudioModel.isEmpty }
+    var timer: Timer?
+    var observers: [NSObjectProtocol] = []
+    var retryAfter = Date.distantPast
+    var selectedIssue: Digest? { issues.first { $0.date == selectedDate } }
+    var selectedPaper: Paper? { selectedIssue?.papers.first { $0.id == selectedPaperID } ?? selectedIssue?.papers.first }
+    var visibleIssues: [Digest] {
+        issues.filter { d in
+            (search.isEmpty || d.markdown.localizedCaseInsensitiveContains(search) || d.papers.contains(where: { $0.field.localizedCaseInsensitiveContains(search) })) &&
+            (filter != "Saved" || state.bookmarked.contains(d.id)) &&
+            (filter != "Unread" || !state.read.contains(d.id)) &&
+            (!filterByInterests || researchInterests.matches(d))
+        }
+    }
+    init() {
+        do {
+            let root: URL
+            if let override = ProcessInfo.processInfo.environment["BIODESK_LIBRARY"] { root = URL(fileURLWithPath: override) }
+            else { root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("BioDesk") }
+            let lib = try Library(root: root); library = lib
+            state = try lib.readState()
+            try refresh()
+            loadWorkflow()
+            researchInterests = try lib.researchInterests()
+        } catch { self.error = ErrorReport.from(error) }
+        // A fresh internal-test installation must not consume a daily attempt before
+        // its owner has connected Codex. Existing users retain their saved setting.
+        if ProcessInfo.processInfo.environment["BIODESK_LIBRARY"] == nil {
+            let defaults = UserDefaults.standard
+            if defaults.integer(forKey: "engineVersion") < 3 { defaults.set(3, forKey: "engineVersion") }
+            // Old model names and endpoints belong to a different provider.
+            defaults.set(followUpEngine.rawValue, forKey: "followUpEngine")
+            defaults.removeObject(forKey: "ollamaHost")
+            defaults.removeObject(forKey: "ollamaModel")
+            if followUpEngine == .lmStudio { Task { await refreshModels() } }
+        }
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in Task { @MainActor [weak self] in self?.checkSchedule() } }
+        observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in Task { @MainActor [weak self] in self?.retryAfter = .distantPast; self?.checkSchedule() } })
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in Task { @MainActor [weak self] in self?.checkSchedule() } })
+    }
+    func refresh() throws {
+        guard let library = library else { return }
+        issues = try library.load()
+        if selectedDate == nil { select(issues.first?.date, markAsRead: false) }
+    }
+    func updateResearchInterests(_ interests: ResearchInterests) {
+        guard let library else { return }
+        do {
+            try library.saveResearchInterests(interests)
+            researchInterests = interests
+            if !interests.isActive { filterByInterests = false }
+            if filterByInterests || selectedDate == nil { keepVisibleSelection() }
+        } catch {
+            self.error = ErrorReport.classify("Could not save research interests. \(error.localizedDescription)")
+        }
+    }
+    func setInterestFilter(_ enabled: Bool) {
+        filterByInterests = enabled && researchInterests.isActive
+        keepVisibleSelection()
+    }
+    private func keepVisibleSelection() {
+        let visible = visibleIssues
+        if !visible.contains(where: { $0.id == selectedDate }) {
+            select(visible.first?.id, markAsRead: false)
+        }
+    }
+    func select(_ date: String?, markAsRead: Bool = true) {
+        guard date == nil || issues.contains(where: { $0.id == date }) else { return }
+        selectedDate = date; selectedPaperID = selectedIssue?.papers.first?.id; loadMessages()
+        if markAsRead, let id = date, state.read.insert(id).inserted { persistState() }
+    }
+    func selectPaper(_ id: String) { selectedPaperID = id; loadMessages() }
+    func loadMessages() {
+        do { messages = try selectedPaper.map { try library?.messages(for: $0.id) ?? [] } ?? [] }
+        catch { self.error = ErrorReport.from(error); messages = [] }
+    }
+    func bookmark() {
+        guard let id = selectedDate else { return }
+        if state.bookmarked.contains(id) { state.bookmarked.remove(id) } else { state.bookmarked.insert(id) }
+        persistState()
+    }
+    func markRead() {
+        guard let id = selectedDate else { return }
+        if state.read.contains(id) { state.read.remove(id) } else { state.read.insert(id) }
+        persistState()
+    }
+    func isHighlighted(_ key: String) -> Bool { state.highlights.contains(key) }
+    func toggleHighlight(_ key: String) {
+        if state.highlights.contains(key) { state.highlights.remove(key) } else { state.highlights.insert(key) }
+        persistState()
+    }
+    func highlightedSentences(in key: String) -> Set<String> { state.sentenceHighlights[key] ?? [] }
+    func toggleSentenceHighlight(_ sentence: String, in key: String) {
+        var sentences = state.sentenceHighlights[key] ?? []
+        if sentences.contains(sentence) { sentences.remove(sentence) } else { sentences.insert(sentence) }
+        if sentences.isEmpty { state.sentenceHighlights.removeValue(forKey: key) }
+        else { state.sentenceHighlights[key] = sentences }
+        persistState()
+    }
+    func toggleSidebar() {
+        showSidebar.toggle()
+        UserDefaults.standard.set(showSidebar, forKey: "showSidebar")
+    }
+    func persistState() { do { try library?.saveState(state) } catch { self.error = ErrorReport.from(error) } }
+    func savePreferences() {
+        let d = UserDefaults.standard; d.set(fontSize, forKey: "fontSize"); d.set(automatic, forKey: "automatic"); d.set(showSidebar, forKey: "showSidebar"); d.set(scheduleHour, forKey: "scheduleHour"); d.set(scheduleMinute, forKey: "scheduleMinute"); d.set(scheduleWeekdays.sorted(), forKey: "scheduleWeekdays"); d.set(appearance, forKey: "appearance"); d.set(codexModel, forKey: "codexModel"); d.set(followUpEngine.rawValue, forKey: "followUpEngine"); d.set(lmStudioHost, forKey: "lmStudioHost"); d.set(lmStudioModel, forKey: "lmStudioModel")
+    }
+    func followUpEngineChanged() {
+        savePreferences()
+        if followUpEngine == .lmStudio { Task { await refreshModels() } }
+    }
+    func checkSchedule() {
+        guard automatic, CodexRunner.executable() != nil, !busy, Date() >= retryAfter, digestSchedule.due(now: Date(), existing: Set(issues.map(\.date))) != nil else { return }
+        guard UserDefaults.standard.string(forKey: "lastAutomaticAttempt") != Day.key() else { return }
+        UserDefaults.standard.set(Day.key(), forKey: "lastAutomaticAttempt")
+        Task { await generate() }
+    }
+    func generate() async {
+        guard !busy, let library = library else { return }
+        guard CodexRunner.executable() != nil else { showSettings = true; return }
+        let today = Day.key()
+        if issues.contains(where: { $0.date == today }) { select(today); status = "Today’s issue is already in your library."; return }
+        let interests = researchInterests
+        busy = true; error = nil; status = interests.isActive ? "Researching papers for your interests · checking original sources…" : "Researching today’s issue · checking original sources…"
+        defer { busy = false }
+        do {
+            let prompt = try Resources.digestPrompt(date: today, library: library, issues: issues, interests: interests)
+            let schema = try Resources.digestSchema(library: library)
+            var result = try await runner.codex.run(prompt: prompt, library: library, model: codexModel, schema: schema)
+            var responseFile = library.runsURL.appendingPathComponent("\(today)-\(UUID().uuidString).json")
+            try Data(result.text.utf8).write(to: responseFile, options: .atomic)
+            var digest = try library.decoder.decode(Digest.self, from: Data(result.text.utf8))
+            if DigestRecovery.needsAlternative(digest) {
+                status = "First choices lacked complete text · finding an alternative paper…"
+                let recoveryPrompt = try Resources.digestRecoveryPrompt(date: today, library: library, issues: issues, failedSelectionNote: digest.selectionNote, interests: interests)
+                result = try await runner.codex.run(prompt: recoveryPrompt, library: library, model: codexModel, schema: schema)
+                responseFile = library.runsURL.appendingPathComponent("\(today)-alternative-\(UUID().uuidString).json")
+                try Data(result.text.utf8).write(to: responseFile, options: .atomic)
+                digest = try library.decoder.decode(Digest.self, from: Data(result.text.utf8))
+            }
+            if DigestRecovery.needsAlternative(digest) {
+                if interests.isActive {
+                    throw BioError.message("No fully verified main paper was found for your research interests. The search coverage is saved in your local BioDesk library.")
+                }
+                throw BioError.message("Full-text verification was unavailable for this run. BioDesk did not save an abstract-only issue. The detailed coverage note is saved with this run in your local BioDesk library.")
+            }
+            if let main = digest.papers.first(where: { $0.role == "main" }), let failure = MainPaperFormat.depthFailure(main.sections) {
+                status = "Verified paper found · repairing the reading format and evidence depth…"
+                let repairPrompt = try Resources.digestRepairPrompt(date: today, library: library, issues: issues, failedDigest: digest, failure: failure, interests: interests)
+                result = try await runner.codex.run(prompt: repairPrompt, library: library, model: codexModel, schema: schema)
+                responseFile = library.runsURL.appendingPathComponent("\(today)-repaired-\(UUID().uuidString).json")
+                try Data(result.text.utf8).write(to: responseFile, options: .atomic)
+                digest = try library.decoder.decode(Digest.self, from: Data(result.text.utf8))
+            }
+            try digest.validate(expectedDate: today, covered: library.covered(issues))
+            try library.add(digest); try refresh()
+            if filterByInterests && !researchInterests.matches(digest) {
+                keepVisibleSelection()
+                status = "Today’s issue is ready · clear the interest filter to view it"
+            } else {
+                select(today)
+                status = "Today’s issue is ready · researched with Codex"
+            }
+        } catch { self.error = ErrorReport.from(error); status = "Generation needs attention. Your archive is safe."; retryAfter = Date().addingTimeInterval(3600) }
+    }
+    func ask(_ question: String) async {
+        guard !busy, let paper = selectedPaper, let library = library else { return }
+        guard canAsk else { showSettings = true; return }
+        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        busy = true; error = nil; status = "Reading the paper and preparing your answer…"
+        defer { busy = false }
+        do {
+            var history = try library.messages(for: paper.id)
+            let engine = followUpEngine
+            let prompt = ContextBuilder.followUp(paper: paper, messages: history, question: q, local: engine == .lmStudio)
+            history.append(ChatMessage(role: "user", text: q)); try library.saveMessages(history, for: paper.id)
+            if selectedPaper?.id == paper.id { messages = history }
+            let answer: APIResult
+            let provider: String
+            if engine == .codex {
+                provider = "Codex"; status = "Codex is preparing your answer…"
+                answer = try await runner.codex.run(prompt: prompt, library: library, model: codexModel, seconds: 900)
+            } else {
+                provider = "LM Studio · \(lmStudioModel)"; status = "\(lmStudioModel) is reading the saved notes locally…"
+                answer = try await runner.lmStudio.run(prompt: prompt, host: lmStudioHost, model: lmStudioModel)
+            }
+            history.append(ChatMessage(role: "assistant", text: answer.text, provider: provider)); try library.saveMessages(history, for: paper.id)
+            if selectedPaper?.id == paper.id { messages = history }
+            status = "Answer saved with this paper."
+        } catch { self.error = ErrorReport.from(error); status = "Could not finish the answer. Your question is saved." }
+    }
+    func exportIssue() {
+        guard let digest = selectedIssue else { return }
+        let panel = NSSavePanel(); panel.nameFieldStringValue = "BioDesk-\(digest.date).md"; panel.allowedContentTypes = [.plainText]
+        if panel.runModal() == .OK, let u = panel.url {
+            do { try digest.markdown.write(to: u, atomically: true, encoding: .utf8) } catch { self.error = ErrorReport.from(error) }
+        }
+    }
+    func importIssue() {
+        let panel = NSOpenPanel(); panel.allowedContentTypes = [.json]; panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK, let library = library else { return }
+        do {
+            for u in panel.urls { let d = try library.decoder.decode(Digest.self, from: Data(contentsOf: u)); try library.add(d) }
+            try refresh(); status = "Imported into your library."
+        } catch { self.error = ErrorReport.from(error); try? refresh() }
+    }
+    func testConnection() async {
+        guard !busy, let library = library else { return }
+        busy = true; defer { busy = false }
+        error = nil
+        do {
+            if followUpEngine == .codex { _ = try await runner.codex.run(prompt: "Reply with exactly: Connected. Do not use tools.", library: library, model: codexModel, seconds: 120) }
+            else { _ = try await runner.lmStudio.run(prompt: "Reply with exactly: Connected", host: lmStudioHost, model: lmStudioModel) }
+            status = "\(followUpEngine.rawValue) connection verified."
+        } catch { self.error = ErrorReport.from(error) }
+    }
+    func refreshModels() async {
+        guard !loadingModels else { return }; loadingModels = true; defer { loadingModels = false }
+        let address = lmStudioHost
+        do {
+            let models = try await runner.lmStudio.models(host: address)
+            guard address == lmStudioHost else { return }
+            localModels = models
+            if !models.contains(lmStudioModel) { lmStudioModel = models.first ?? "" }
+            savePreferences()
+            status = models.isEmpty ? "No chat models found. Download a model in LM Studio." : "Found \(models.count) LM Studio chat model(s)."
+            if self.error?.code == "BD-LM-001" { self.error = nil }
+        } catch {
+            guard address == lmStudioHost else { return }
+            localModels = []
+            self.error = ErrorReport.classify("Could not reach LM Studio. Start its local server and check the address. \(error.localizedDescription)")
+        }
+    }
+    func chooseCodex() {
+        let panel = NSOpenPanel(); panel.message = "Choose the Codex executable"; panel.showsHiddenFiles = true
+        if panel.runModal() == .OK, let u = panel.url, FileManager.default.isExecutableFile(atPath: u.path) { UserDefaults.standard.set(u.path, forKey: "codexPath"); objectWillChange.send() }
+    }
+}

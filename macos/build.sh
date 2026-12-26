@@ -1,0 +1,60 @@
+#!/bin/bash
+set -euo pipefail
+
+project="$(cd "$(dirname "$0")" && pwd)"
+repo="$(cd "$project/.." && pwd)"
+out="${1:-$repo/dist}"
+version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$project/Packaging/Info.plist")"
+sdk="$(xcrun --sdk macosx --show-sdk-path)"
+stage="$(mktemp -d "${TMPDIR:-/tmp}/biodesk-macos.XXXXXXXX")"
+trap 'rm -rf -- "$stage"' EXIT
+app="$stage/portable/BioDesk.app"
+resources="$app/Contents/Resources"
+
+mkdir -p "$out" "$app/Contents/MacOS" "$resources/Resources"
+for arch in arm64 x86_64; do
+    xcrun swiftc -parse-as-library -O -sdk "$sdk" -target "$arch-apple-macosx13.0" \
+        -module-cache-path "$stage/cache-$arch" -file-prefix-map "$project=macos" \
+        "$project"/Sources/BioDesk/*.swift -o "$stage/BioDesk-$arch"
+done
+xcrun lipo -create "$stage/BioDesk-arm64" "$stage/BioDesk-x86_64" -output "$app/Contents/MacOS/BioDesk"
+xcrun lipo "$app/Contents/MacOS/BioDesk" -verify_arch arm64 x86_64
+cp "$project/Packaging/Info.plist" "$app/Contents/Info.plist"
+for resource in digest-instructions.txt digest-schema.json; do
+    cp "$project/Sources/BioDesk/Resources/$resource" "$resources/Resources/"
+done
+xcrun swiftc -sdk "$sdk" -module-cache-path "$stage/icon-cache" \
+    "$project/Packaging/MakeIcon.swift" -o "$stage/make-icon"
+"$stage/make-icon" "$resources/AppIcon.icns"
+
+if [[ -n "${BIODESK_DEVELOPER_ID:-}" ]]; then
+    if [[ -z "${BIODESK_NOTARY_PROFILE:-}" ]]; then
+        echo "BIODESK_NOTARY_PROFILE is required for a notarized release." >&2
+        exit 1
+    fi
+    codesign --force --options runtime --timestamp --sign "$BIODESK_DEVELOPER_ID" "$app"
+    codesign --verify --strict --deep "$app"
+    ditto -c -k --keepParent "$app" "$stage/notary.zip"
+    xcrun notarytool submit "$stage/notary.zip" --keychain-profile "$BIODESK_NOTARY_PROFILE" --wait
+    xcrun stapler staple "$app"
+    xcrun stapler validate "$app"
+    spctl --assess --type execute "$app"
+    status="Developer ID signed and notarized."
+    suffix=""
+else
+    if [[ -n "${BIODESK_NOTARY_PROFILE:-}" ]]; then
+        echo "BIODESK_DEVELOPER_ID is required when using a notary profile." >&2
+        exit 1
+    fi
+    codesign --force --sign - "$app"
+    status="Locally signed preview. Apple has not notarized this build and Gatekeeper may block it on another Mac."
+    suffix="-preview"
+fi
+codesign --verify --strict --deep "$app"
+cp "$repo/release/START-HERE-macOS.txt" "$stage/portable/"
+printf 'BioDesk %s | macOS universal\n%s\n' "$version" "$status" > "$stage/portable/BUILD-STATUS.txt"
+asset="$out/BioDesk-macOS-universal-$version$suffix.zip"
+ditto -c -k --norsrc "$stage/portable" "$stage/release.zip"
+unzip -tq "$stage/release.zip"
+mv -f "$stage/release.zip" "$asset"
+printf 'Built %s\n' "$asset"

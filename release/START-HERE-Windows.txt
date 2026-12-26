@@ -1,0 +1,11 @@
+BioDesk for Windows 11 x64
+
+1. Extract the entire ZIP to a folder you own. Launch BioDesk/BioDesk.exe and keep the runtime files beside it.
+2. On upgrade, quit the previous BioDesk from the tray and replace only its extracted application folder. Your per-user library stays in place.
+3. Install and sign in to the official native Windows Codex CLI. Use BioDesk Settings to check the connection. Choose codex.exe under Advanced Codex options if it is not found.
+4. Use Research interests in the sidebar to select fields and topics. Only matching issues filters your saved library.
+5. For local follow-ups, start LM Studio's local API under Developer. Refresh models in BioDesk and choose a chat model. Keep LM Link disabled for on-device inference.
+
+See BUILD-STATUS.txt for code signing status. Verify the ZIP against SHA256SUMS.txt on the release page. Follow your organization's Windows app policies.
+
+The app carries no Codex credentials, model downloads, or personal archive. Open the library folder from Settings to back up your data. The Electron and Chromium notices are in the BioDesk folder.

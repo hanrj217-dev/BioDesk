@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+.build/
+.swiftpm/
+dist/
+downloads/
+*.app/
+*.zip
+.env
+.env.*
+*.p12
+*.pfx
+*.p8
+.build-local/
