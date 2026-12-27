@@ -87,13 +87,13 @@ struct ResearchInterests: Codable, Equatable {
         !isActive || digest.papers.contains(where: { matches($0) })
     }
 
-    private static func normalized(_ text: String) -> String {
+    static func normalized(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
             .joined(separator: " ")
     }
 
-    private static func contains(_ term: String, in normalizedText: String) -> Bool {
+    static func contains(_ term: String, in normalizedText: String) -> Bool {
         let term = normalized(term)
         return !term.isEmpty && (" " + normalizedText + " ").contains(" " + term + " ")
     }

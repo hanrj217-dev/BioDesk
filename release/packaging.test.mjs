@@ -7,7 +7,8 @@ test('release gate refuses private archive content', () => {
 });
 
 test('release gate accepts only explicitly approved application files', () => {
-  assert.deepEqual(assertReleaseEntries(['main.js', 'resources/digest-schema.json']), ['main.js', 'resources/digest-schema.json']);
+  const expected = ['main.js', 'resources/digest-schema.json', 'field-glossary.js', 'resources/field-glossary.json'];
+  assert.deepEqual(assertReleaseEntries(expected), expected);
   for (const file of ['auth.json', 'conversations/a.json', 'runs/answer.txt', '.env', '../main.js', '/main.js', 'historical-papers.json']) {
     assert.throws(() => assertReleaseEntries([file]), /private|unapproved/i);
   }

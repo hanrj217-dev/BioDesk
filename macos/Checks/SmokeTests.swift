@@ -145,6 +145,33 @@ import AppKit
         check(model.jargonResult == storedTerm && !model.showSettings && !model.busy, "A cached definition opens with no active model or connection")
         model.lmStudioModel = originalModel
         model.jargonResult = nil
+        model.state.jargon.removeValue(forKey: issue.papers[0].id)
+        check(ResearchField.allCases.allSatisfy { field in
+            SummaryLanguage.allCases.allSatisfy { FieldGlossary.entries(in: field.rawValue, language: $0).count >= 2 }
+        }, "The bundled glossary covers every research field in all three languages")
+        check(FieldGlossary.entries(in: "Synthetic biology", language: .english).contains { $0.term == "Cell-free protein synthesis" }, "Paper field aliases find relevant definitions")
+        check(FieldGlossary.entries(in: "Unclassified", language: .english).isEmpty, "Unclassified papers do not display unrelated definitions")
+        check(FieldGlossary.definition(for: "CFPS", in: ResearchField.plant.rawValue, language: .english) == nil, "Configured field limits offline term matching")
+        let generatedDefinition = JargonEntry(term: "CFPS", explanation: "This paper uses the term in a specific way.")
+        check(!FieldGlossary.entries(in: ResearchField.synthetic.rawValue, language: .spanish, excluding: [generatedDefinition])
+            .contains { $0.term == "Síntesis de proteínas libre de células" }, "Field glossary avoids duplicating a paper-specific alias")
+        var glossaryIssue = issue
+        glossaryIssue.language = .spanish
+        glossaryIssue.papers[0].field = ResearchField.synthetic.rawValue
+        model.issues = [glossaryIssue]
+        let previousEngine = model.followUpEngine
+        let previousModel = model.lmStudioModel
+        model.followUpEngine = .lmStudio
+        model.lmStudioModel = ""
+        let originalRuns = try FileManager.default.contentsOfDirectory(atPath: lib.runsURL.path)
+        await model.explainJargon("(CFPS)", paperID: glossaryIssue.papers[0].id)
+        check(model.jargonResult?.term == "Síntesis de proteínas libre de células" && !model.showSettings, "Selecting a glossary alias returns the paper-language definition without an AI model")
+        let finalRuns = try FileManager.default.contentsOfDirectory(atPath: lib.runsURL.path)
+        check(originalRuns == finalRuns && model.state.jargon.isEmpty, "Offline lookup starts no run and does not write duplicate definitions")
+        model.jargonResult = nil
+        model.followUpEngine = previousEngine
+        model.lmStudioModel = previousModel
+        model.issues = loaded
         model.scheduleHour = 8; model.scheduleMinute = 30; model.scheduleWeekdays = [2]
         check(model.digestSchedule == mondayMorning, "App settings produce the selected digest schedule")
         model.showSidebar = true; model.toggleSidebar()

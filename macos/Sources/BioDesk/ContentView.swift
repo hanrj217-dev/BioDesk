@@ -258,16 +258,28 @@ struct PaperView: View {
     }
     @ViewBuilder var glossary: some View {
         let entries = model.jargon(for: paper)
+        let fieldEntries = FieldGlossary.entries(in: paper.field, language: language, excluding: entries)
         if !entries.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(language.glossaryTitle).font(.headline)
-                ForEach(entries) { entry in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(entry.term).font(.system(size: model.fontSize, weight: .semibold))
-                        Text(entry.explanation).font(.system(size: model.fontSize)).textSelection(.enabled)
-                    }
-                }
+                glossaryEntries(entries)
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(leafGreen.opacity(0.055)).cornerRadius(9)
+        }
+        if !fieldEntries.isEmpty {
+            DisclosureGroup(language.fieldGlossaryTitle) {
+                VStack(alignment: .leading, spacing: 10) {
+                    glossaryEntries(fieldEntries)
+                }.padding(.top, 8).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(14).background(leafGreen.opacity(0.055)).cornerRadius(9)
+        }
+    }
+
+    private func glossaryEntries(_ entries: [JargonEntry]) -> some View {
+        ForEach(entries) { entry in
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.term).font(.system(size: model.fontSize, weight: .semibold))
+                Text(entry.explanation).font(.system(size: model.fontSize)).textSelection(.enabled)
+            }
         }
     }
 

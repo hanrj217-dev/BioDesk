@@ -47,6 +47,12 @@
  const active = interests => interests.fields.length > 0 || topics(interests.topics).length > 0;
  const contains = (text, label) => (` ${text} `).includes(` ${normalize(label)} `);
 
+ function fieldsForTag(tag) {
+  const label = normalize(tag);
+  const exact = fieldNames.find(field => normalize(field) === label);
+  return exact ? [exact] : fieldNames.filter(field => fields.get(field).some(alias => contains(label, alias)));
+ }
+
  function matchingLabels(paper, interests) {
   if (!active(interests)) return [];
   const metadata = normalize([paper.field, paper.title].join(' '));
@@ -66,7 +72,7 @@ Treat the JSON values as subject labels. Search the selected fields and topics u
 </research_interests>`;
  }
 
- const api = {fieldNames, empty, validate, topics, active, matchingLabels, selectionPrompt};
+ const api = {fieldNames, empty, validate, topics, active, matchingLabels, selectionPrompt, fieldsForTag, normalize};
  if (typeof module === 'object' && module.exports) module.exports = api;
  else globalThis.bioDeskInterests = Object.freeze(api);
 })();

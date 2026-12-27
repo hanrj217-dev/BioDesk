@@ -38,6 +38,11 @@ function renderList(){
  root.replaceChildren(fragment);
  $('count').textContent=`${count} ${count===1?'issue':'issues'}`;
 }
+function glossaryList(entries){
+ const list=el('dl');
+ for(const entry of entries)list.append(el('dt','',entry.term),el('dd','',entry.explanation));
+ return list;
+}
 function renderReader(){
  const d=issue();
  $('readerTitle').textContent=d?.title||'Your reading library';
@@ -63,8 +68,22 @@ function renderReader(){
    paper.append(a);
   }
   const glossary=reading.mergeJargon(p.jargon,state.reader.jargon?.[paperID(p)]||[]);
+  const language=reading.language(d.language);
   let hasGlossary=false;
-  const addGlossary=()=>{if(!glossary.length)return;const block=el('section','glossary');block.append(el('h3','',{'zh-Hans':'术语速查',es:'Glosario',en:'Jargon glossary'}[reading.language(d.language)]));const list=el('dl');for(const j of glossary)list.append(el('dt','',j.term),el('dd','',j.explanation));block.append(list);paper.append(block);hasGlossary=true;};
+  const addGlossary=()=>{
+   if(hasGlossary)return;
+   hasGlossary=true;
+   if(glossary.length){
+    const block=el('section','glossary');
+    block.append(el('h3','',{'zh-Hans':'术语速查',es:'Glosario',en:'Jargon glossary'}[language]),glossaryList(glossary));
+    paper.append(block);
+   }
+   if(p._fieldGlossary.length){
+    const block=el('details','glossary');
+    block.append(el('summary','',{'zh-Hans':'领域术语',es:'Glosario del campo',en:'Field glossary'}[language]),glossaryList(p._fieldGlossary));
+    paper.append(block);
+   }
+  };
   for(const section of p.sections){
    if(reading.isPaperInformation(section.heading))continue;
    const block=el('section','section');

@@ -1,0 +1,589 @@
+{
+  "Molecular biology": [
+    {
+      "terms": {
+        "en": {
+          "term": "Transcription", "explanation": "Making an RNA copy from a DNA template."
+        },
+        "zh-Hans": {
+          "term": "转录", "explanation": "以 DNA 为模板合成 RNA 的过程。"
+        },
+        "es": {
+          "term": "Transcripción", "explanation": "Proceso de producir una copia de ARN a partir de un molde de ADN."
+        }
+      },
+      "aliases": []
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Translation", "explanation": "Making a protein by reading the instructions in messenger RNA."
+        },
+        "zh-Hans": {
+          "term": "翻译", "explanation": "读取信使 RNA 上的信息并合成蛋白质的过程。"
+        },
+        "es": {
+          "term": "Traducción", "explanation": "Proceso de producir una proteína siguiendo las instrucciones del ARN mensajero."
+        }
+      },
+      "aliases": []
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "RNA splicing", "explanation": "Removing specific RNA segments and joining the remaining pieces."
+        },
+        "zh-Hans": {
+          "term": "RNA 剪接", "explanation": "从 RNA 中移除特定片段，并把剩余片段连接起来。"
+        },
+        "es": {
+          "term": "Empalme de ARN", "explanation": "Eliminación de segmentos de ARN y unión de los fragmentos restantes."
+        }
+      },
+      "aliases": [
+        "splicing"
+      ]
+    }
+  ],
+  "Cell biology": [
+    {
+      "terms": {
+        "en": {
+          "term": "Organelle", "explanation": "A structure inside a cell that carries out a particular job."
+        },
+        "zh-Hans": {
+          "term": "细胞器", "explanation": "细胞内承担特定功能的结构。"
+        },
+        "es": {
+          "term": "Orgánulo", "explanation": "Estructura dentro de una célula que cumple una función concreta."
+        }
+      },
+      "aliases": [
+        "organelle",
+        "organelles",
+        "organelos"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Cytoskeleton", "explanation": "A network of protein fibers that helps a cell keep its shape, move, and organize its contents."
+        },
+        "zh-Hans": {
+          "term": "细胞骨架", "explanation": "由蛋白质纤维构成的网络，帮助细胞维持形状、运动和组织内部结构。"
+        },
+        "es": {
+          "term": "Citoesqueleto", "explanation": "Red de fibras de proteínas que ayuda a la célula a mantener su forma, moverse y organizar su interior."
+        }
+      },
+      "aliases": []
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Autophagy", "explanation": "A process in which a cell breaks down and recycles some of its own components."
+        },
+        "zh-Hans": {
+          "term": "自噬", "explanation": "细胞分解并回收自身部分成分的过程。"
+        },
+        "es": {
+          "term": "Autofagia", "explanation": "Proceso mediante el cual una célula descompone y recicla algunos de sus propios componentes."
+        }
+      },
+      "aliases": []
+    }
+  ],
+  "Genetics & genomics": [
+    {
+      "terms": {
+        "en": {
+          "term": "Allele", "explanation": "One version of a DNA sequence at a particular position in the genome."
+        },
+        "zh-Hans": {
+          "term": "等位基因", "explanation": "基因组中某个特定位置上的一种 DNA 序列版本。"
+        },
+        "es": {
+          "term": "Alelo", "explanation": "Una de las posibles versiones de una secuencia de ADN en un lugar del genoma."
+        }
+      },
+      "aliases": [
+        "alleles"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Genotype", "explanation": "The DNA variants an organism carries at one or more positions."
+        },
+        "zh-Hans": {
+          "term": "基因型", "explanation": "生物在一个或多个基因组位置所携带的 DNA 变异组合。"
+        },
+        "es": {
+          "term": "Genotipo", "explanation": "Conjunto de variantes de ADN que posee un organismo en una o varias posiciones."
+        }
+      },
+      "aliases": []
+    }
+  ],
+  "Epigenetics & gene regulation": [
+    {
+      "terms": {
+        "en": {
+          "term": "Chromatin", "explanation": "DNA together with the proteins that help package it and control how it is used."
+        },
+        "zh-Hans": {
+          "term": "染色质", "explanation": "DNA 与帮助其包装并调控其使用的蛋白质所形成的复合体。"
+        },
+        "es": {
+          "term": "Cromatina", "explanation": "ADN y proteínas que ayudan a empaquetarlo y a regular su uso."
+        }
+      },
+      "aliases": []
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "DNA methylation", "explanation": "The addition of a small chemical group to DNA. Its effects on gene activity depend on where it occurs."
+        },
+        "zh-Hans": {
+          "term": "DNA 甲基化", "explanation": "在 DNA 上添加小型化学基团。它对基因活性的影响取决于发生的位置。"
+        },
+        "es": {
+          "term": "Metilación del ADN", "explanation": "Adición de un pequeño grupo químico al ADN. Su efecto sobre la actividad génica depende del lugar donde ocurre."
+        }
+      },
+      "aliases": [
+        "methylation",
+        "甲基化",
+        "metilación"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Enhancer", "explanation": "A DNA sequence that can increase the activity of a gene, sometimes from far away along the DNA."
+        },
+        "zh-Hans": {
+          "term": "增强子", "explanation": "能够提高基因活性的 DNA 序列，有时与目标基因在 DNA 上相距很远。"
+        },
+        "es": {
+          "term": "Potenciador", "explanation": "Secuencia de ADN que puede aumentar la actividad de un gen, a veces desde una posición distante."
+        }
+      },
+      "aliases": [
+        "enhancers",
+        "elemento potenciador"
+      ]
+    }
+  ],
+  "Biochemistry & structural biology": [
+    {
+      "terms": {
+        "en": {
+          "term": "Enzyme", "explanation": "A biological catalyst that speeds up a chemical reaction."
+        },
+        "zh-Hans": {
+          "term": "酶", "explanation": "能够加快化学反应的生物催化剂。"
+        },
+        "es": {
+          "term": "Enzima", "explanation": "Catalizador biológico que acelera una reacción química."
+        }
+      },
+      "aliases": [
+        "enzymes"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Protein folding", "explanation": "The process by which a chain of amino acids takes on a three-dimensional shape."
+        },
+        "zh-Hans": {
+          "term": "蛋白质折叠", "explanation": "氨基酸链形成三维结构的过程。"
+        },
+        "es": {
+          "term": "Plegamiento de proteínas", "explanation": "Proceso por el que una cadena de aminoácidos adquiere una forma tridimensional."
+        }
+      },
+      "aliases": []
+    }
+  ],
+  "Cancer biology": [
+    {
+      "terms": {
+        "en": {
+          "term": "Metastasis", "explanation": "The spread of cancer cells from their original site to a different part of the body."
+        },
+        "zh-Hans": {
+          "term": "转移", "explanation": "癌细胞从原发部位扩散到身体其他部位的过程。"
+        },
+        "es": {
+          "term": "Metástasis", "explanation": "Diseminación de células cancerosas desde su lugar de origen a otra parte del cuerpo."
+        }
+      },
+      "aliases": []
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Tumor microenvironment", "explanation": "The nearby cells, molecules, and physical conditions that surround a tumor."
+        },
+        "zh-Hans": {
+          "term": "肿瘤微环境", "explanation": "肿瘤周围的细胞、分子和物理环境。"
+        },
+        "es": {
+          "term": "Microambiente tumoral", "explanation": "Células, moléculas y condiciones físicas que rodean un tumor."
+        }
+      },
+      "aliases": [
+        "tumour microenvironment"
+      ]
+    }
+  ],
+  "Immunology": [
+    {
+      "terms": {
+        "en": {
+          "term": "Antigen", "explanation": "A molecule or part of a molecule that the immune system can recognize specifically."
+        },
+        "zh-Hans": {
+          "term": "抗原", "explanation": "免疫系统能够特异性识别的分子或分子片段。"
+        },
+        "es": {
+          "term": "Antígeno", "explanation": "Molécula o parte de una molécula que el sistema inmunitario puede reconocer de forma específica."
+        }
+      },
+      "aliases": [
+        "antigens"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Cytokine", "explanation": "A signaling protein that helps cells coordinate responses such as inflammation."
+        },
+        "zh-Hans": {
+          "term": "细胞因子", "explanation": "帮助细胞协调炎症等反应的信号蛋白。"
+        },
+        "es": {
+          "term": "Citocina", "explanation": "Proteína de señalización que ayuda a coordinar respuestas celulares como la inflamación."
+        }
+      },
+      "aliases": [
+        "cytokines"
+      ]
+    }
+  ],
+  "Neuroscience": [
+    {
+      "terms": {
+        "en": {
+          "term": "Synapse", "explanation": "A junction where a neuron passes a signal to another neuron or another type of cell."
+        },
+        "zh-Hans": {
+          "term": "突触", "explanation": "神经元向另一个神经元或其他类型细胞传递信号的连接部位。"
+        },
+        "es": {
+          "term": "Sinapsis", "explanation": "Unión donde una neurona transmite una señal a otra neurona o a otro tipo de célula."
+        }
+      },
+      "aliases": [
+        "synapses"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Myelin", "explanation": "An insulating layer around some nerve fibers that helps signals travel faster."
+        },
+        "zh-Hans": {
+          "term": "髓鞘", "explanation": "包裹在某些神经纤维外的绝缘层，有助于加快信号传导。"
+        },
+        "es": {
+          "term": "Mielina", "explanation": "Capa aislante alrededor de algunas fibras nerviosas que facilita una transmisión más rápida de las señales."
+        }
+      },
+      "aliases": []
+    }
+  ],
+  "Microbiology & virology": [
+    {
+      "terms": {
+        "en": {
+          "term": "Microbiome", "explanation": "The community of microorganisms in a particular environment, often considered together with their genes and surroundings."
+        },
+        "zh-Hans": {
+          "term": "微生物组", "explanation": "特定环境中的微生物群落，通常连同其基因和周围环境一起研究。"
+        },
+        "es": {
+          "term": "Microbioma", "explanation": "Comunidad de microorganismos de un entorno, estudiada a menudo junto con sus genes y su medio."
+        }
+      },
+      "aliases": []
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Capsid", "explanation": "The protein shell that encloses a virus’s genetic material."
+        },
+        "zh-Hans": {
+          "term": "衣壳", "explanation": "包裹病毒遗传物质的蛋白质外壳。"
+        },
+        "es": {
+          "term": "Cápside", "explanation": "Cubierta proteica que rodea el material genético de un virus."
+        }
+      },
+      "aliases": [
+        "capsids"
+      ]
+    }
+  ],
+  "Development & stem cells": [
+    {
+      "terms": {
+        "en": {
+          "term": "Differentiation", "explanation": "The process in which a cell becomes more specialized."
+        },
+        "zh-Hans": {
+          "term": "细胞分化", "explanation": "细胞逐渐获得特定结构或功能的过程。"
+        },
+        "es": {
+          "term": "Diferenciación celular", "explanation": "Proceso por el que una célula se especializa."
+        }
+      },
+      "aliases": [
+        "diferenciación"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Pluripotency", "explanation": "A cell’s ability to produce cell types from all three embryonic germ layers."
+        },
+        "zh-Hans": {
+          "term": "多能性", "explanation": "细胞能够形成来自三个胚层的细胞类型的能力。"
+        },
+        "es": {
+          "term": "Pluripotencia", "explanation": "Capacidad de una célula para generar tipos celulares de las tres capas germinales del embrión."
+        }
+      },
+      "aliases": []
+    }
+  ],
+  "Plant biology": [
+    {
+      "terms": {
+        "en": {
+          "term": "Chloroplast", "explanation": "A structure in plant and algal cells that carries out photosynthesis."
+        },
+        "zh-Hans": {
+          "term": "叶绿体", "explanation": "植物和藻类细胞中进行光合作用的结构。"
+        },
+        "es": {
+          "term": "Cloroplasto", "explanation": "Estructura de células vegetales y algas donde ocurre la fotosíntesis."
+        }
+      },
+      "aliases": [
+        "chloroplasts"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Stoma", "explanation": "A tiny opening on a plant surface, usually a leaf, that regulates gas exchange and water loss."
+        },
+        "zh-Hans": {
+          "term": "气孔", "explanation": "植物表面通常位于叶片上的微小开口，可调节气体交换和水分流失。"
+        },
+        "es": {
+          "term": "Estoma", "explanation": "Pequeña abertura, generalmente en una hoja, que regula el intercambio de gases y la pérdida de agua."
+        }
+      },
+      "aliases": [
+        "stomata"
+      ]
+    }
+  ],
+  "Synthetic biology & bioengineering": [
+    {
+      "terms": {
+        "en": {
+          "term": "Cell-free protein synthesis", "explanation": "Making proteins outside intact cells using the molecular machinery needed to read RNA and assemble amino acids."
+        },
+        "zh-Hans": {
+          "term": "无细胞蛋白质合成", "explanation": "在完整细胞之外，利用读取 RNA 和连接氨基酸所需的分子机器合成蛋白质。"
+        },
+        "es": {
+          "term": "Síntesis de proteínas libre de células", "explanation": "Producción de proteínas fuera de células intactas mediante la maquinaria molecular que lee ARN y une aminoácidos."
+        }
+      },
+      "aliases": [
+        "CFPS",
+        "cell-free expression",
+        "cell-free protein expression",
+        "无细胞表达",
+        "expresión libre de células"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Genetic circuit", "explanation": "A set of interacting genetic components that produces a particular response to an input."
+        },
+        "zh-Hans": {
+          "term": "基因线路", "explanation": "一组相互作用的遗传元件，能够对特定输入产生相应输出。"
+        },
+        "es": {
+          "term": "Circuito genético", "explanation": "Conjunto de componentes genéticos que interactúan para generar una respuesta a una entrada."
+        }
+      },
+      "aliases": [
+        "gene circuit",
+        "genetic circuits"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Biosensor", "explanation": "A device or system that uses a biological component to detect something and produce a measurable signal."
+        },
+        "zh-Hans": {
+          "term": "生物传感器", "explanation": "利用生物组分检测目标并产生可测量信号的装置或系统。"
+        },
+        "es": {
+          "term": "Biosensor", "explanation": "Dispositivo o sistema que usa un componente biológico para detectar algo y generar una señal medible."
+        }
+      },
+      "aliases": [
+        "biosensors"
+      ]
+    }
+  ],
+  "Computational & systems biology": [
+    {
+      "terms": {
+        "en": {
+          "term": "Batch effect", "explanation": "A systematic difference caused by how samples were processed or measured, rather than by the biology under study."
+        },
+        "zh-Hans": {
+          "term": "批次效应", "explanation": "由样品处理或测量方式造成的系统性差异，与所研究的生物差异无关。"
+        },
+        "es": {
+          "term": "Efecto de lote", "explanation": "Diferencia sistemática causada por cómo se procesaron o midieron las muestras y no por la biología estudiada."
+        }
+      },
+      "aliases": [
+        "batch effects"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Dimensionality reduction", "explanation": "Summarizing data with fewer variables while trying to keep patterns that matter for the analysis."
+        },
+        "zh-Hans": {
+          "term": "降维", "explanation": "用更少的变量概括数据，同时尽量保留分析所需的重要模式。"
+        },
+        "es": {
+          "term": "Reducción de dimensionalidad", "explanation": "Resumen de datos con menos variables que intenta conservar los patrones relevantes para el análisis."
+        }
+      },
+      "aliases": []
+    }
+  ],
+  "Evolution & ecology": [
+    {
+      "terms": {
+        "en": {
+          "term": "Natural selection", "explanation": "A process where inherited traits become more or less common because they affect survival or reproduction."
+        },
+        "zh-Hans": {
+          "term": "自然选择", "explanation": "遗传性状因影响生存或繁殖而在种群中变得更常见或更少见的过程。"
+        },
+        "es": {
+          "term": "Selección natural", "explanation": "Proceso por el que los rasgos heredables cambian de frecuencia porque influyen en la supervivencia o la reproducción."
+        }
+      },
+      "aliases": []
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Ecological niche", "explanation": "The conditions a species can live in and the resources it uses."
+        },
+        "zh-Hans": {
+          "term": "生态位", "explanation": "一个物种能够生存的条件及其利用的资源。"
+        },
+        "es": {
+          "term": "Nicho ecológico", "explanation": "Condiciones en las que puede vivir una especie y recursos que utiliza."
+        }
+      },
+      "aliases": [
+        "niche"
+      ]
+    }
+  ],
+  "Metabolism & physiology": [
+    {
+      "terms": {
+        "en": {
+          "term": "Metabolic flux", "explanation": "The rate at which molecules move through a metabolic reaction or pathway."
+        },
+        "zh-Hans": {
+          "term": "代谢通量", "explanation": "分子通过代谢反应或代谢途径的速率。"
+        },
+        "es": {
+          "term": "Flujo metabólico", "explanation": "Velocidad a la que las moléculas pasan por una reacción o vía metabólica."
+        }
+      },
+      "aliases": []
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Homeostasis", "explanation": "The regulation that keeps internal conditions within a workable range as things change."
+        },
+        "zh-Hans": {
+          "term": "稳态", "explanation": "在环境或内部情况变化时，将内部条件维持在可正常运作范围内的调节过程。"
+        },
+        "es": {
+          "term": "Homeostasis", "explanation": "Regulación que mantiene las condiciones internas dentro de un intervalo funcional cuando cambian las circunstancias."
+        }
+      },
+      "aliases": []
+    }
+  ],
+  "Aging & disease": [
+    {
+      "terms": {
+        "en": {
+          "term": "Cellular senescence", "explanation": "A state where a cell stops dividing for a long time while remaining metabolically active."
+        },
+        "zh-Hans": {
+          "term": "细胞衰老", "explanation": "细胞长期停止分裂但仍保持代谢活性的状态。"
+        },
+        "es": {
+          "term": "Senescencia celular", "explanation": "Estado en el que una célula deja de dividirse durante un largo periodo y sigue activa metabólicamente."
+        }
+      },
+      "aliases": [
+        "senescence",
+        "senescencia"
+      ]
+    },
+    {
+      "terms": {
+        "en": {
+          "term": "Proteostasis", "explanation": "The processes that keep proteins properly made, folded, maintained, and removed when needed."
+        },
+        "zh-Hans": {
+          "term": "蛋白质稳态", "explanation": "维持蛋白质正常合成、折叠、保养和按需清除的一系列过程。"
+        },
+        "es": {
+          "term": "Proteostasis", "explanation": "Procesos que regulan la producción, el plegamiento, el mantenimiento y la eliminación de proteínas."
+        }
+      },
+      "aliases": []
+    }
+  ]
+}

@@ -12,6 +12,7 @@ enum SummaryLanguage: String, Codable, CaseIterable, Identifiable {
     var label: String { switch self { case .english: return "English"; case .chinese: return "简体中文"; case .spanish: return "Español" } }
     var promptName: String { switch self { case .english: return "English"; case .chinese: return "Simplified Chinese (简体中文)"; case .spanish: return "Spanish (Español)" } }
     var glossaryTitle: String { switch self { case .english: return "Jargon glossary"; case .chinese: return "术语速查"; case .spanish: return "Glosario" } }
+    var fieldGlossaryTitle: String { switch self { case .english: return "Field glossary"; case .chinese: return "领域术语"; case .spanish: return "Glosario del campo" } }
     var headings: [String] {
         switch self {
         case .english: return ["Background", "What Was Already Known?", "What Was Still Unknown?", "Researcher Mindset", "Why These Methods?", "One-Sentence Core Finding", "Experimental Logic and Evidence", "Why the Paper Matters", "Interdisciplinary Bridge", "Limitations / Weaknesses", "Open Questions and Next Experiments", "Research Takeaway"]
@@ -32,6 +33,8 @@ struct JargonEntry: Codable, Hashable, Identifiable {
     var id: String { term.lowercased() }
 }
 enum JargonGlossary {
+    static func lookupKey(_ value: String) -> String { ResearchInterests.normalized(value) }
+
     static func term(_ value: String) -> String? {
         let cleaned = value.precomposedStringWithCanonicalMapping.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         return !cleaned.isEmpty && cleaned.count <= 160 ? cleaned : nil

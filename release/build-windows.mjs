@@ -29,7 +29,9 @@ try {
   const appStage = path.join(stage, 'app');
   fs.mkdirSync(appStage);
   for (const entry of assertReleaseEntries(WINDOWS_APP_FILES)) {
-    const from = path.join(source, entry);
+    const from = entry === 'resources/field-glossary.json'
+      ? path.join(repo, 'macos', 'Sources', 'BioDesk', 'Resources', 'field-glossary.json')
+      : path.join(source, entry);
     if (!fs.lstatSync(from).isFile()) throw new Error(`Missing or unsafe app file: ${entry}`);
     const to = path.join(appStage, entry);
     fs.mkdirSync(path.dirname(to), { recursive: true });

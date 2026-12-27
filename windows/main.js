@@ -5,6 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cryp
 const {Library,atomic,readJSON,materializeResource,dayKey,dueDay,paperID,safeURL,validateDigest,localEndpoint,migrateSettings}=require('./core');
 const {Runner,findCodex,codexArgs,validateEvents}=require('./engines');
 const interests=require('./interests'),reading=require('./reading');
+const fieldGlossary=require('./field-glossary');
 const {digestPrompt,recoveryPrompt,repairPrompt,depthFailure}=require('./digest');
 
 let win,tray,library,issues=[],settings,runner,timer,busy=false,status='',error=null,authenticated=false,quitting=false;
@@ -24,7 +25,13 @@ function publicSettings(){
  return {...settings,codexAvailable,connected:authenticated,workflow:workflow()};
 }
 function refreshIssues(){issues=library.load();return issues;}
-function publicIssues(){return issues.map(d=>({...d,papers:d.papers.map(p=>({...p,_id:paperID(p)}))}));}
+function publicIssues(){
+ return issues.map(d=>({...d,papers:d.papers.map(p=>{
+  const id=paperID(p);
+  const jargon=reading.mergeJargon(p.jargon,library.reader.jargon[id]||[]);
+  return {...p,_id:id,_fieldGlossary:fieldGlossary.entries(p.field,d.language,jargon)};
+ })}));
+}
 function snapshot(){return {issues:publicIssues(),reader:library.reader,settings:publicSettings(),busy,status,error,today:dayKey()};}
 function emit(){if(win&&!win.isDestroyed())win.webContents.send('biodesk:change',snapshot());}
 function classifyError(value){
@@ -101,11 +108,16 @@ async function ask(id,q){if(busy)throw Error('Another request is running.');if(t
   if(!answer.trim())throw Error('The engine returned an empty answer.');const now=new Date().toISOString();const next=[...prior,{id:crypto.randomUUID(),role:'user',text:question,createdAt:now},{id:crypto.randomUUID(),role:'assistant',text:answer,provider:mode==='codex'?'Codex':'LM Studio',createdAt:now}];library.chat(id,next);setStatus('Answer saved.');return next;
  }catch(e){setStatus('Follow-up failed.',e.message);throw e;}finally{busy=false;emit();}}
 async function explainJargon(id,selection){
- if(busy||runner.current)throw Error('Another request is running.');
  const p=paperFor(id),selected=reading.term(selection);
  if(!selected)throw Error('Select a word or short phrase (up to 160 characters).');
- const existing=reading.mergeJargon(p.jargon,library.reader.jargon[id]||[]).find(j=>j.term.toLocaleLowerCase()===selected.toLocaleLowerCase());if(existing)return existing;
- const lang=issues.find(d=>d.papers.some(x=>paperID(x)===id))?.language||settings.summaryLanguage;
+ const key=interests.normalize(selected);
+ const existing=key&&reading.mergeJargon(p.jargon,library.reader.jargon[id]||[]).find(j=>interests.normalize(j.term)===key);
+ if(existing)return existing;
+ const paperLanguage=issues.find(d=>d.papers.some(x=>paperID(x)===id))?.language;
+ const definition=fieldGlossary.definitionFor(selected,p.field,paperLanguage);
+ if(definition)return definition;
+ if(busy||runner.current)throw Error('Another request is running.');
+ const lang=paperLanguage||settings.summaryLanguage;
  const mode=settings.followUp,prompt=reading.jargonPrompt(p,selected,lang,mode==='lmStudio');
  busy=true;setStatus('Explaining selected jargon…');
  try{let answer;if(mode==='lmStudio')answer=await runner.lmStudio({host:settings.lmStudioHost,model:settings.lmStudioModel,prompt});else{const d=runDir(),out=path.join(d,'jargon.txt'),log=path.join(d,'events.jsonl');const r=await runner.process(codex(),codexArgs({output:out,model:settings.codexModel}),{input:prompt,cwd:d,timeout:120000,log});if(r.code!==0)throw Error('Codex exited with code '+r.code+'.');validateEvents(r.stdout,false);answer=fs.readFileSync(out,'utf8');}

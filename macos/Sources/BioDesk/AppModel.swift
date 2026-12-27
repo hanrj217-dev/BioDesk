@@ -267,8 +267,18 @@ import UniformTypeIdentifiers
         JargonGlossary.merged(generated: paper.jargon ?? [], saved: state.jargon[paper.id] ?? [])
     }
     func explainJargon(_ selection: String, paperID: String) async {
-        guard !busy, let library, let digest = issues.first(where: { $0.papers.contains(where: { $0.id == paperID }) }), let paper = digest.papers.first(where: { $0.id == paperID }), let term = JargonGlossary.term(selection) else { return }
-        if let existing = jargon(for: paper).first(where: { $0.term.lowercased() == term.lowercased() }) { jargonResult = existing; status = "Definition already in the glossary."; return }
+        guard let digest = issues.first(where: { $0.papers.contains(where: { $0.id == paperID }) }), let paper = digest.papers.first(where: { $0.id == paperID }), let term = JargonGlossary.term(selection) else { return }
+        let key = JargonGlossary.lookupKey(term)
+        if !key.isEmpty, let existing = jargon(for: paper).first(where: { JargonGlossary.lookupKey($0.term) == key }) {
+            jargonResult = existing
+            if !busy { status = "Definition already in the glossary." }
+            return
+        }
+        if let definition = FieldGlossary.definition(for: term, in: paper.field, language: digest.language ?? .english) {
+            jargonResult = definition
+            return
+        }
+        guard !busy, let library else { return }
         guard canAsk else { showSettings = true; return }
         let language = digest.language ?? summaryLanguage
         let engine = followUpEngine
