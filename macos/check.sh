@@ -17,4 +17,5 @@ swiftc -parse-as-library -module-cache-path "$BUILD_DIR/cache" -sdk "$SDK_PATH" 
 "$BUILD_DIR/SmokeTests"
 
 # Compile the complete native application, including SwiftUI reader controls.
-swift build --package-path "$PROJECT_DIR"
+xcrun swiftc -parse-as-library -module-cache-path "$BUILD_DIR/cache" -sdk "$SDK_PATH" \
+    "$PROJECT_DIR"/Sources/BioDesk/*.swift -o "$BUILD_DIR/BioDesk-check"

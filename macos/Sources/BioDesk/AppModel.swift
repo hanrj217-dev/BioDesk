@@ -268,8 +268,8 @@ import UniformTypeIdentifiers
     }
     func explainJargon(_ selection: String, paperID: String) async {
         guard !busy, let library, let digest = issues.first(where: { $0.papers.contains(where: { $0.id == paperID }) }), let paper = digest.papers.first(where: { $0.id == paperID }), let term = JargonGlossary.term(selection) else { return }
-        guard canAsk else { showSettings = true; return }
         if let existing = jargon(for: paper).first(where: { $0.term.lowercased() == term.lowercased() }) { jargonResult = existing; status = "Definition already in the glossary."; return }
+        guard canAsk else { showSettings = true; return }
         let language = digest.language ?? summaryLanguage
         let engine = followUpEngine
         let prompt = JargonGlossary.prompt(paper: paper, selected: term, language: language, local: engine == .lmStudio)

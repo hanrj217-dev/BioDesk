@@ -24,9 +24,11 @@ import AppKit
         let modelsData = Data(#"{"models":[{"key":"chat","type":"llm","format":"gguf","size_bytes":100,"max_context_length":32768},{"key":"embed","type":"embedding","format":"gguf","size_bytes":100},{"key":"unavailable","type":"llm","format":"gguf","size_bytes":0}]}"#.utf8)
         let modelKeys = try LMStudioRunner.modelKeys(modelsData, status: 200)
         check(modelKeys == ["chat"], "LM Studio discovers chat models and excludes embeddings")
-        let localRequest = try LMStudioRunner.chatRequest(prompt: "A question", host: LMStudioRunner.defaultHost, model: "chat", contextLength: 8192)
+        let localRequest = try LMStudioRunner.chatRequest(prompt: "Explain in Spanish, in one short sentence.", host: LMStudioRunner.defaultHost, model: "chat", contextLength: 8192)
         let localBody = try JSONSerialization.jsonObject(with: localRequest.httpBody!) as! [String: Any]
         check(localBody["store"] as? Bool == false && (localBody["integrations"] as? [String])?.isEmpty == true && localBody["context_length"] as? Int == 8192 && localBody["model"] as? String == "chat", "LM Studio requests disable stored sessions and remote integrations")
+        let systemPrompt = localBody["system_prompt"] as? String ?? ""
+        check(localBody["input"] as? String == "Explain in Spanish, in one short sentence." && systemPrompt.contains("Follow the answer language and output format") && !systemPrompt.contains("English") && !systemPrompt.contains("Chinese"), "LM Studio defers to the requested Spanish language and concise format")
         let localData = Data(#"{"output":[{"type":"reasoning","content":"Private reasoning"},{"type":"message","content":"Hello"}],"stats":{"input_tokens":5,"total_output_tokens":4}}"#.utf8)
         let localResult = try LMStudioRunner.parse(localData, status: 200)
         check(localResult.text == "Hello" && localResult.outputTokens == 4, "Local answer parsed")
@@ -133,6 +135,16 @@ import AppKit
         check(!model.filterByInterests && model.visibleIssues.count == 2, "Clearing interests restores the broad archive")
         model.issues = loaded
         model.select(issue.id, markAsRead: false)
+        let storedTerm = JargonEntry(term: "Test cached term", explanation: "Definition already saved.")
+        model.state.jargon[issue.papers[0].id] = [storedTerm]
+        model.followUpEngine = .lmStudio
+        let originalModel = model.lmStudioModel
+        model.lmStudioModel = ""
+        model.showSettings = false
+        await model.explainJargon("test cached term", paperID: issue.papers[0].id)
+        check(model.jargonResult == storedTerm && !model.showSettings && !model.busy, "A cached definition opens with no active model or connection")
+        model.lmStudioModel = originalModel
+        model.jargonResult = nil
         model.scheduleHour = 8; model.scheduleMinute = 30; model.scheduleWeekdays = [2]
         check(model.digestSchedule == mondayMorning, "App settings produce the selected digest schedule")
         model.showSidebar = true; model.toggleSidebar()

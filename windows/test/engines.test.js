@@ -26,11 +26,14 @@ test('LM Studio discovers chat models, sends stateless requests and refuses redi
   const host='http://127.0.0.1:'+server.address().port;
   const runner=new engines.Runner();
   assert.deepEqual(await runner.models(host),['chat']);
-  assert.equal(await runner.lmStudio({host,model:'chat',prompt:'Hello'}),'Connected.');
+  assert.equal(await runner.lmStudio({host,model:'chat',prompt:'Explain in Spanish, in one short sentence.'}),'Connected.');
   assert.deepEqual(calls.slice(0,3),['/api/v1/models','/api/v1/models','/api/v1/chat']);
   assert.equal(calls[3].store,false);
   assert.deepEqual(calls[3].integrations,[]);
   assert.equal(calls[3].context_length,8192);
+  assert.equal(calls[3].input,'Explain in Spanish, in one short sentence.');
+  assert.match(calls[3].system_prompt,/Follow the answer language and output format/);
+  assert.doesNotMatch(calls[3].system_prompt,/English|Chinese/);
   await assert.rejects(runner.lmStudio({host,model:'embed',prompt:'Hello'}),/unavailable/);
   assert.equal(calls.filter(route=>route==='/api/v1/chat').length,1);
   reply.stats.total_output_tokens=3000;
