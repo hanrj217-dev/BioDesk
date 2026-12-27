@@ -82,6 +82,25 @@
               ],
               "additionalProperties": false
             }
+          },
+          "jargon": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "term": {
+                  "type": "string"
+                },
+                "explanation": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "term",
+                "explanation"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -96,10 +115,19 @@
           "field",
           "system",
           "methods",
-          "sections"
+          "sections",
+          "jargon"
         ],
         "additionalProperties": false
       }
+    },
+    "language": {
+      "type": "string",
+      "enum": [
+        "en",
+        "zh-Hans",
+        "es"
+      ]
     }
   },
   "required": [
@@ -109,7 +137,8 @@
     "overview",
     "story",
     "selectionNote",
-    "papers"
+    "papers",
+    "language"
   ],
   "additionalProperties": false
 }

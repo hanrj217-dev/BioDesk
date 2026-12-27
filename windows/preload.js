@@ -1,6 +1,6 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
-const methods=['snapshot','openIssue','markRead','bookmark','chat','ask','generate','cancel','settings','saveSettings','connectCodex','loginCodex','chooseCodex','models','testEngine','saveWorkflow','restoreWorkflow','importIssue','exportIssue','openLink','openLibrary'];
+const methods=['snapshot','openIssue','markRead','bookmark','chat','ask','explainJargon','generate','cancel','settings','saveSettings','connectCodex','loginCodex','chooseCodex','models','testEngine','saveWorkflow','restoreWorkflow','importIssue','exportIssue','openLink','openLibrary'];
 async function invoke(name,args){
  const response=await ipcRenderer.invoke('biodesk:'+name,...args);
  if(response&&response.ok===false){

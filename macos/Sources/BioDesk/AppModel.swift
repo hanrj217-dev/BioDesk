@@ -12,6 +12,7 @@ import UniformTypeIdentifiers
     @Published var busy = false
     @Published var status = "Your research, kept in one place."
     @Published var error: ErrorReport?
+    @Published var jargonResult: JargonEntry?
     @Published var search = ""
     @Published var filter = "All issues"
     @Published private(set) var researchInterests = ResearchInterests()
@@ -75,6 +76,7 @@ import UniformTypeIdentifiers
         } catch { codexConnectionStatus = ErrorReport.from(error).summary }
     }
     @Published var fontSize: Double = UserDefaults.standard.object(forKey: "fontSize") as? Double ?? 16
+    @Published var summaryLanguage = SummaryLanguage(rawValue: UserDefaults.standard.string(forKey: "summaryLanguage") ?? "") ?? .english
     @Published var automatic = UserDefaults.standard.object(forKey: "automatic") as? Bool ?? false
     @Published var scheduleHour: Int = UserDefaults.standard.object(forKey: "scheduleHour") as? Int ?? 9
     @Published var scheduleMinute: Int = UserDefaults.standard.object(forKey: "scheduleMinute") as? Int ?? 0
@@ -194,7 +196,7 @@ import UniformTypeIdentifiers
     }
     func persistState() { do { try library?.saveState(state) } catch { self.error = ErrorReport.from(error) } }
     func savePreferences() {
-        let d = UserDefaults.standard; d.set(fontSize, forKey: "fontSize"); d.set(automatic, forKey: "automatic"); d.set(showSidebar, forKey: "showSidebar"); d.set(scheduleHour, forKey: "scheduleHour"); d.set(scheduleMinute, forKey: "scheduleMinute"); d.set(scheduleWeekdays.sorted(), forKey: "scheduleWeekdays"); d.set(appearance, forKey: "appearance"); d.set(codexModel, forKey: "codexModel"); d.set(followUpEngine.rawValue, forKey: "followUpEngine"); d.set(lmStudioHost, forKey: "lmStudioHost"); d.set(lmStudioModel, forKey: "lmStudioModel")
+        let d = UserDefaults.standard; d.set(summaryLanguage.rawValue, forKey: "summaryLanguage"); d.set(fontSize, forKey: "fontSize"); d.set(automatic, forKey: "automatic"); d.set(showSidebar, forKey: "showSidebar"); d.set(scheduleHour, forKey: "scheduleHour"); d.set(scheduleMinute, forKey: "scheduleMinute"); d.set(scheduleWeekdays.sorted(), forKey: "scheduleWeekdays"); d.set(appearance, forKey: "appearance"); d.set(codexModel, forKey: "codexModel"); d.set(followUpEngine.rawValue, forKey: "followUpEngine"); d.set(lmStudioHost, forKey: "lmStudioHost"); d.set(lmStudioModel, forKey: "lmStudioModel")
     }
     func followUpEngineChanged() {
         savePreferences()
@@ -212,10 +214,11 @@ import UniformTypeIdentifiers
         let today = Day.key()
         if issues.contains(where: { $0.date == today }) { select(today); status = "Today’s issue is already in your library."; return }
         let interests = researchInterests
+        let language = summaryLanguage
         busy = true; error = nil; status = interests.isActive ? "Researching papers for your interests · checking original sources…" : "Researching today’s issue · checking original sources…"
         defer { busy = false }
         do {
-            let prompt = try Resources.digestPrompt(date: today, library: library, issues: issues, interests: interests)
+            let prompt = try Resources.digestPrompt(date: today, library: library, issues: issues, interests: interests, language: language)
             let schema = try Resources.digestSchema(library: library)
             var result = try await runner.codex.run(prompt: prompt, library: library, model: codexModel, schema: schema)
             var responseFile = library.runsURL.appendingPathComponent("\(today)-\(UUID().uuidString).json")
@@ -223,7 +226,7 @@ import UniformTypeIdentifiers
             var digest = try library.decoder.decode(Digest.self, from: Data(result.text.utf8))
             if DigestRecovery.needsAlternative(digest) {
                 status = "First choices lacked complete text · finding an alternative paper…"
-                let recoveryPrompt = try Resources.digestRecoveryPrompt(date: today, library: library, issues: issues, failedSelectionNote: digest.selectionNote, interests: interests)
+                let recoveryPrompt = try Resources.digestRecoveryPrompt(date: today, library: library, issues: issues, failedSelectionNote: digest.selectionNote, interests: interests, language: language)
                 result = try await runner.codex.run(prompt: recoveryPrompt, library: library, model: codexModel, schema: schema)
                 responseFile = library.runsURL.appendingPathComponent("\(today)-alternative-\(UUID().uuidString).json")
                 try Data(result.text.utf8).write(to: responseFile, options: .atomic)
@@ -235,14 +238,15 @@ import UniformTypeIdentifiers
                 }
                 throw BioError.message("Full-text verification was unavailable for this run. BioDesk did not save an abstract-only issue. The detailed coverage note is saved with this run in your local BioDesk library.")
             }
-            if let main = digest.papers.first(where: { $0.role == "main" }), let failure = MainPaperFormat.depthFailure(main.sections) {
+            if let failure = newDigestFailure(digest, language: language) {
                 status = "Verified paper found · repairing the reading format and evidence depth…"
-                let repairPrompt = try Resources.digestRepairPrompt(date: today, library: library, issues: issues, failedDigest: digest, failure: failure, interests: interests)
+                let repairPrompt = try Resources.digestRepairPrompt(date: today, library: library, issues: issues, failedDigest: digest, failure: failure, interests: interests, language: language)
                 result = try await runner.codex.run(prompt: repairPrompt, library: library, model: codexModel, schema: schema)
                 responseFile = library.runsURL.appendingPathComponent("\(today)-repaired-\(UUID().uuidString).json")
                 try Data(result.text.utf8).write(to: responseFile, options: .atomic)
                 digest = try library.decoder.decode(Digest.self, from: Data(result.text.utf8))
             }
+            if let failure = newDigestFailure(digest, language: language) { throw BioError.message(failure) }
             try digest.validate(expectedDate: today, covered: library.covered(issues))
             try library.add(digest); try refresh()
             if filterByInterests && !researchInterests.matches(digest) {
@@ -254,6 +258,35 @@ import UniformTypeIdentifiers
             }
         } catch { self.error = ErrorReport.from(error); status = "Generation needs attention. Your archive is safe."; retryAfter = Date().addingTimeInterval(3600) }
     }
+    private func newDigestFailure(_ digest: Digest, language: SummaryLanguage) -> String? {
+        guard digest.language == language else { return "The digest did not return the selected summary language." }
+        guard let main = digest.mainPaper, let jargon = main.jargon, (5...12).contains(jargon.count), JargonGlossary.merged(generated: jargon, saved: []).count == jargon.count else { return "The main paper needs 5–12 distinct plain-language glossary terms." }
+        return MainPaperFormat.depthFailure(main.sections)
+    }
+    func jargon(for paper: Paper) -> [JargonEntry] {
+        JargonGlossary.merged(generated: paper.jargon ?? [], saved: state.jargon[paper.id] ?? [])
+    }
+    func explainJargon(_ selection: String, paperID: String) async {
+        guard !busy, let library, let digest = issues.first(where: { $0.papers.contains(where: { $0.id == paperID }) }), let paper = digest.papers.first(where: { $0.id == paperID }), let term = JargonGlossary.term(selection) else { return }
+        guard canAsk else { showSettings = true; return }
+        if let existing = jargon(for: paper).first(where: { $0.term.lowercased() == term.lowercased() }) { jargonResult = existing; status = "Definition already in the glossary."; return }
+        let language = digest.language ?? summaryLanguage
+        let engine = followUpEngine
+        let prompt = JargonGlossary.prompt(paper: paper, selected: term, language: language, local: engine == .lmStudio)
+        busy = true; error = nil; status = "Explaining selected jargon…"
+        defer { busy = false }
+        do {
+            let result: APIResult
+            if engine == .codex { result = try await runner.codex.run(prompt: prompt, library: library, model: codexModel, seconds: 120) }
+            else { result = try await runner.lmStudio.run(prompt: prompt, host: lmStudioHost, model: lmStudioModel) }
+            let explanation = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !explanation.isEmpty, explanation.count <= 2000 else { throw BioError.message("The jargon explanation was empty or too long.") }
+            var next = state
+            next.jargon[paper.id] = JargonGlossary.merged(generated: next.jargon[paper.id] ?? [], saved: [JargonEntry(term: term, explanation: explanation)])
+            try library.saveState(next); state = next
+            jargonResult = JargonEntry(term: term, explanation: explanation); status = "Jargon saved to this paper."
+        } catch { self.error = ErrorReport.from(error); status = "Jargon explanation failed." }
+    }
     func ask(_ question: String) async {
         guard !busy, let paper = selectedPaper, let library = library else { return }
         guard canAsk else { showSettings = true; return }
@@ -264,7 +297,7 @@ import UniformTypeIdentifiers
         do {
             var history = try library.messages(for: paper.id)
             let engine = followUpEngine
-            let prompt = ContextBuilder.followUp(paper: paper, messages: history, question: q, local: engine == .lmStudio)
+            let prompt = ContextBuilder.followUp(paper: paper, messages: history, question: q, local: engine == .lmStudio, language: selectedIssue?.language ?? summaryLanguage)
             history.append(ChatMessage(role: "user", text: q)); try library.saveMessages(history, for: paper.id)
             if selectedPaper?.id == paper.id { messages = history }
             let answer: APIResult

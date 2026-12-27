@@ -52,3 +52,7 @@ The macOS app is built with SwiftUI. The Windows app uses Electron. See [Buildin
 ---
 
 **Made for curious biologists.** Better questions begin with better reading. If you find an issue or have an idea, share it in [GitHub Issues](https://github.com/hanrj217-dev/BioDesk/issues).
+
+### A more approachable reading experience (next version source)
+
+In the updated source, choose **English**, **简体中文**, or **Español** from the summary-language picker before generating a new digest. The preference is saved for automatic and manual generation; previous issues keep their original language and source metadata. The main paper starts with a shorter conceptual primer and a plain-language jargon glossary. Select a term in a paper and choose **Explain Jargon** (macOS right-click or Windows selection button); BioDesk uses your chosen follow-up engine and adds the definition to that paper's local glossary. Citation and source coverage are grouped under the main paper instead of interrupting it.

@@ -15,3 +15,6 @@ done
 swiftc -parse-as-library -module-cache-path "$BUILD_DIR/cache" -sdk "$SDK_PATH" "${source_files[@]}" \
     "$PROJECT_DIR/Checks/SmokeTests.swift" -o "$BUILD_DIR/SmokeTests"
 "$BUILD_DIR/SmokeTests"
+
+# Compile the complete native application, including SwiftUI reader controls.
+swift build --package-path "$PROJECT_DIR"

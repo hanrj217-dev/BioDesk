@@ -171,11 +171,11 @@ import AppKit
         check(model.readerZoom == 1 && model.fontSize == oldFont, "Reader zoom reset preserves typography")
         let workflowStore = WorkflowStore(library: lib, defaultURL: Resources.directory.appendingPathComponent("digest-instructions.txt"))
         let defaultWorkflow = try workflowStore.defaultText()
-        check(defaultWorkflow.contains("8. Experimental Logic and Evidence"), "Bundled workflow uses the paper-summary-format evidence section")
-        check(defaultWorkflow.contains("2. Background\n") && !defaultWorkflow.contains("same page"), "Section 2 is named Background without the old same-page label")
-        check(defaultWorkflow.contains("every specialized term") && defaultWorkflow.contains("funny metaphor"), "Background introduces jargon with accurate, useful metaphors")
+        check(defaultWorkflow.contains("7. Experimental Logic and Evidence"), "Bundled workflow uses the paper-summary-format evidence section")
+        check(defaultWorkflow.contains("1. Background\n") && !defaultWorkflow.contains("same page"), "Section 2 is named Background without the old same-page label")
+        check(defaultWorkflow.contains("separate jargon array") && defaultWorkflow.contains("plain-language explanation"), "Background uses a separate jargon glossary")
         check(defaultWorkflow.contains("strictly to background") && defaultWorkflow.contains("Do not preview the paper's methods, results, conclusions, or evidence"), "Background remains separate from the paper's evidence")
-        check(MainPaperFormat.sectionHeadings.count == 13 && MainPaperFormat.sectionHeadings.allSatisfy(defaultWorkflow.contains), "Bundled workflow contains all 13 skill sections")
+        check(MainPaperFormat.sectionHeadings.count == 12 && MainPaperFormat.sectionHeadings.allSatisfy(defaultWorkflow.contains), "Bundled workflow contains all 12 skill sections")
         check(defaultWorkflow.contains("colocalization does not prove binding") && defaultWorkflow.contains("necessity does not prove sufficiency"), "Experimental evidence includes figure-level causal guardrails")
         check(defaultWorkflow.contains("2,200-3,500 words") && defaultWorkflow.contains("at least 650 words"), "Bundled workflow requires conversation-level main-paper depth")
         check(defaultWorkflow.contains("complete main paper") && defaultWorkflow.contains("captions-only page is not sufficient"), "Bundled workflow requires genuine full-text access")
@@ -187,10 +187,10 @@ import AppKit
         structuredIssue.papers[mainIndex].sections = MainPaperFormat.sectionHeadings.map { heading in
             let count: Int
             switch heading {
-            case "2. Background": count = MainPaperFormat.minimumBackgroundWords
-            case "6. Why These Methods?": count = MainPaperFormat.minimumMethodsWords
-            case "8. Experimental Logic and Evidence": count = MainPaperFormat.minimumEvidenceWords
-            case "11. Limitations / Weaknesses": count = MainPaperFormat.minimumLimitationsWords
+            case "1. Background": count = MainPaperFormat.minimumBackgroundWords
+            case "5. Why These Methods?": count = MainPaperFormat.minimumMethodsWords
+            case "7. Experimental Logic and Evidence": count = MainPaperFormat.minimumEvidenceWords
+            case "10. Limitations / Weaknesses": count = MainPaperFormat.minimumLimitationsWords
             default: count = 100
             }
             return PaperSection(heading: heading, body: "- " + String(repeating: "verified ", count: count))
@@ -205,8 +205,18 @@ import AppKit
         }
         let formatFailure = MainPaperFormat.depthFailure(malformedGeneratedIssue.papers[mainIndex].sections)!
         let repairPrompt = try Resources.digestRepairPrompt(date: "2026-10-20", library: lib, issues: loaded, failedDigest: malformedGeneratedIssue, failure: formatFailure)
-        check(repairPrompt.contains("1. Paper Information") && repairPrompt.contains("13. Research Takeaway") && repairPrompt.contains("at least 1,800 words") && repairPrompt.contains("Rewrite the complete JSON object"), "Malformed or shallow generated digest receives an exact-format repair pass")
+        check(repairPrompt.contains("1. Background") && repairPrompt.contains("12. Research Takeaway") && repairPrompt.contains("at least 1,800 words") && repairPrompt.contains("Rewrite the complete JSON object"), "Malformed or shallow generated digest receives an exact-format repair pass")
         try "CUSTOM WORKFLOW TEST: emphasize causal interventions".write(to: root.appendingPathComponent("digest-workflow.md"), atomically: true, encoding: .utf8)
+        check(SummaryLanguage.chinese.displayHeading("2. Background") == "1. 背景" && SummaryLanguage.spanish.displayHeading("12. Research Takeaway") == "12. Conclusión para la investigación", "Localized headings preserve legacy identity and remove section one citation")
+        check(MainPaperFormat.wordCount("中文词语") == 2 && MainPaperFormat.isPaperInformation("1. Paper Information"), "Chinese depth counting and legacy metadata filter")
+        let savedGlossary = JargonGlossary.merged(generated: [JargonEntry(term: "Chromatin", explanation: "Old")], saved: [JargonEntry(term: " chromatin ", explanation: "New"), JargonEntry(term: "RNA", explanation: "RNA definition")])
+        check(savedGlossary.count == 2 && savedGlossary.first?.explanation == "New", "Glossary persists unique normalized terms")
+        var jargonState = ReaderState(); jargonState.jargon["fixture"] = savedGlossary
+        try lib.saveState(jargonState)
+        let persistedJargonState = try lib.readState()
+        check(persistedJargonState.jargon["fixture"] == savedGlossary, "Glossary survives reopening the archive")
+        let spanishPrompt = try Resources.digestPrompt(date: "2026-09-12", library: lib, issues: loaded, language: .spanish)
+        check(spanishPrompt.contains("Spanish (Español)") && spanishPrompt.contains("language field to es"), "Language selection changes the generation prompt")
         let customPrompt = try Resources.digestPrompt(date: "2026-09-12", library: lib, issues: loaded)
         check(customPrompt.contains("CUSTOM WORKFLOW TEST") && customPrompt.contains("3-7 word editorial summary title") && customPrompt.contains("40-80 word story"), "Fresh Codex run requests a short issue title and paper story")
         check(!customPrompt.contains("<research_interests>"), "Broad mode keeps the existing daily selection workflow")

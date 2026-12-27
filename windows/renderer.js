@@ -1,5 +1,6 @@
 'use strict';
-const interests=window.bioDeskInterests;
+const interests=window.bioDeskInterests,reading=window.bioDeskReading;
+let jargonSelection=null;
 const $=id=>document.getElementById(id);
 let state=null,selectedDate=null,selectedPaper=null,filter='all',search='',messages=[],chatPaper=null,chatRequest=0,searchFrame=0,lastNotice='';
 function el(tag,cls='',text=''){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;}
@@ -47,42 +48,52 @@ function renderReader(){
  $('bookmarkButton').textContent=state.reader.bookmarked.includes(d.date)?'★ Saved':'☆ Save';
  const body=$('readerBody');body.className='article';clear(body);
  const overview=el('div','overview');markdown(overview,d.story||d.overview);body.append(overview);
- if(d.selectionNote){
-  const details=el('details','selection-note'),note=el('div');
-  details.append(el('summary','','About this issue & source coverage'));
-  markdown(note,d.selectionNote);details.append(note);body.append(details);
- }
  for(const p of d.papers){
-  const paper=el('section','paper');
+  const paper=el('section','paper');paper.dataset.paperId=paperID(p);
   paper.append(el('span','eyebrow',p.role==='main'?'MAIN PAPER':'WORTH A LOOK'),el('h2','',p.title));
-  paper.append(el('p','paper-meta',[p.journal,p.publicationDate,p.authors].filter(Boolean).join(' · ')));
-  if(p.affiliations)paper.append(el('p','paper-meta',p.affiliations));
+  paper.append(el('p','paper-meta',[p.journal,p.publicationDate].filter(Boolean).join(' · ')));
   if(p.field)paper.append(el('p','paper-field',p.field));
   const matches=interests.matchingLabels(p,state.settings.researchInterests);
   if(matches.length)paper.append(el('p','paper-field','Matches your interests: '+matches.join(' · ')));
   const href=safeLink(p.url);
   if(href){
-   const a=el('a','',p.doi?`Original paper · ${p.doi}`:'Original paper');
+   const a=el('a','','Original paper');
    a.href=href;
    a.onclick=e=>{e.preventDefault();call('openLink',href).catch(()=>{});};
    paper.append(a);
   }
+  const glossary=reading.mergeJargon(p.jargon,state.reader.jargon?.[paperID(p)]||[]);
+  let hasGlossary=false;
+  const addGlossary=()=>{if(!glossary.length)return;const block=el('section','glossary');block.append(el('h3','',{'zh-Hans':'术语速查',es:'Glosario',en:'Jargon glossary'}[reading.language(d.language)]));const list=el('dl');for(const j of glossary)list.append(el('dt','',j.term),el('dd','',j.explanation));block.append(list);paper.append(block);hasGlossary=true;};
   for(const section of p.sections){
+   if(reading.isPaperInformation(section.heading))continue;
    const block=el('section','section');
-   block.append(el('h3','',section.heading));markdown(block,section.body);paper.append(block);
+   block.append(el('h3','',reading.headingLabel(section.heading,d.language)));markdown(block,section.body);paper.append(block);
+   if(/Background$/i.test(section.heading))addGlossary();
   }
+  if(!hasGlossary)addGlossary();
   body.append(paper);
+  if(p.role==='main'){
+   const details=el('details','selection-note'),note=el('div');
+   details.append(el('summary','','About this issue & source coverage'));
+   for(const source of d.papers){
+    note.append(el('h4','',source.title));
+    const relevant=[source.journal,source.publicationDate,source.doi?'DOI: '+source.doi:'',source.authors,source.affiliations,source.system,source.methods].filter(Boolean);note.append(el('p','paper-meta',relevant.join(' · ')));
+   }
+   if(d.selectionNote)markdown(note,d.selectionNote);
+   details.append(note);body.append(details);
+  }
  }
 }
 async function loadChat(){const paper=selectedPaper,request=++chatRequest;if(!paper){chatPaper=null;messages=[];renderChat();return;}try{const next=await call('chat',paper);if(request!==chatRequest||paper!==selectedPaper)return;chatPaper=paper;messages=next;}catch{if(request!==chatRequest||paper!==selectedPaper)return;chatPaper=paper;messages=[];}renderChat();}
 function renderChat(){const root=$('chatList'),follow=root.scrollHeight-root.scrollTop-root.clientHeight<36,fragment=document.createDocumentFragment();clear(root);if(!selectedPaper){root.append(el('p','muted','Choose a paper to ask a follow-up question.'));return;}if(!messages.length)fragment.append(el('p','muted','Ask about methods, evidence, or what remains uncertain.'));for(const m of messages){const x=el('div','message '+(m.role==='assistant'?'assistant':'user'));x.append(el('div','who',m.role==='assistant'?(m.provider||'BioDesk'):'You'));const bubble=el('div','bubble');markdown(bubble,m.text);x.append(bubble);fragment.append(x);}root.append(fragment);if(follow)root.scrollTop=root.scrollHeight;}
 function renderDiscussion({reloadChat=true}={}){const d=issue(),select=$('paperSelect'),fragment=document.createDocumentFragment();clear(select);for(const p of d?.papers||[]){const id=paperID(p),option=el('option','',p.title);option.value=id;fragment.append(option);}select.append(fragment);const available=[...select.options].map(x=>x.value);if(!available.includes(selectedPaper))selectedPaper=available[0]||null;select.value=selectedPaper||'';select.disabled=!selectedPaper;$('engineSelect').value=state.settings.followUp;$('engineHint').textContent=state.settings.followUp==='lmStudio'?(state.settings.lmStudioModel||'Choose an LM Studio model in Settings.'):'Codex can verify sources online.';syncControls();if(reloadChat&&chatPaper!==selectedPaper)loadChat();}
 function paperID(p){const text=p.doi?p.doi.toLowerCase().trim().replaceAll('https://doi.org/','').replaceAll('http://doi.org/','').replaceAll('doi:','').trim():p.url+p.title;/* Backend ID is SHA256; use the stable ID provided by main below. */return p._id||text;}
-function syncControls(){const d=issue();const noModel=state.settings.followUp==='lmStudio'&&!state.settings.lmStudioModel;$('generateButton').disabled=state.busy||state.issues.some(x=>x.date===state.today);$('cancelButton').hidden=!state.busy;$('sendButton').disabled=state.busy||!selectedPaper||noModel;$('question').disabled=state.busy||!selectedPaper;if(d){$('readButton').textContent=state.reader.read.includes(d.date)?'Mark unread':'Mark read';$('bookmarkButton').textContent=state.reader.bookmarked.includes(d.date)?'★ Saved':'☆ Save';}}
+function syncControls(){const d=issue();$('summaryLanguage').value=state.settings.summaryLanguage||'en';$('summaryLanguage').disabled=state.busy;$('explainJargon').disabled=state.busy;const noModel=state.settings.followUp==='lmStudio'&&!state.settings.lmStudioModel;$('generateButton').disabled=state.busy||state.issues.some(x=>x.date===state.today);$('cancelButton').hidden=!state.busy;$('sendButton').disabled=state.busy||!selectedPaper||noModel;$('question').disabled=state.busy||!selectedPaper;if(d){$('readButton').textContent=state.reader.read.includes(d.date)?'Mark unread':'Mark read';$('bookmarkButton').textContent=state.reader.bookmarked.includes(d.date)?'★ Saved':'☆ Save';}}
 function issueKey(s){return s.issues.map(d=>`${d.date}:${d.title}:${d.papers.length}`).join('|');}
 function interestKey(s){return JSON.stringify(s.settings.researchInterests);}
 function listKey(s){return `${issueKey(s)}|${s.reader.read.join(',')}|${s.reader.bookmarked.join(',')}|${interestKey(s)}`;}
-function readerKey(s){return `${selectedDate}|${s.reader.read.includes(selectedDate)}|${s.reader.bookmarked.includes(selectedDate)}|${interestKey(s)}`;}
+function readerKey(s){return `${selectedDate}|${s.reader.read.includes(selectedDate)}|${s.reader.bookmarked.includes(selectedDate)}|${interestKey(s)}|${JSON.stringify(s.reader.jargon||{})}`;}
 function discussionKey(s){return `${selectedDate}|${selectedPaper}|${s.settings.followUp}|${s.settings.lmStudioModel}`;}
 function showStatus(){const message=(state.error&&(state.error.summary||state.error.message))||(state.busy&&state.status);if(message&&message!==lastNotice){lastNotice=message;notify(message);}if(!message)lastNotice='';}
 function renderError(){
@@ -155,7 +166,12 @@ async function saveSettings(){
  state.settings=s;renderDiscussion({reloadChat:false});return s;
 }
 document.addEventListener('DOMContentLoaded',async()=>{
- state=await call('snapshot');render();renderError();window.biodesk.onChange(next=>{const previous=state,was=previous?.issues?.length||0;state=next;if(previous)renderStateChange(previous,next);else {render();renderError();}if(next.issues.length>was&&!selectedDate)openIssue(next.issues[0].date).catch(()=>{});});
+ state=await call('snapshot');render();
+ $('summaryLanguage').onchange=async e=>{try{state.settings=await call('saveSettings',{summaryLanguage:e.target.value});notify('Summary language saved for new digests.');}catch{}};
+ document.addEventListener('selectionchange',()=>{const sel=window.getSelection();const anchor=sel?.anchorNode?.parentElement?.closest('.paper'),focus=sel?.focusNode?.parentElement?.closest('.paper');const word=reading.term(sel?.toString());jargonSelection=anchor&&anchor===focus&&word?{paper:anchor.dataset.paperId,term:word}:null;$('jargonAction').hidden=!jargonSelection;});
+ $('explainJargon').onmousedown=e=>e.preventDefault();
+ $('explainJargon').onclick=async()=>{const selection=jargonSelection;if(!selection)return;try{const result=await call('explainJargon',selection.paper,selection.term);notify(result.term+': '+result.explanation);window.getSelection()?.removeAllRanges();}catch{}};
+ renderError();window.biodesk.onChange(next=>{const previous=state,was=previous?.issues?.length||0;state=next;if(previous)renderStateChange(previous,next);else {render();renderError();}if(next.issues.length>was&&!selectedDate)openIssue(next.issues[0].date).catch(()=>{});});
  $('editInterests').onclick=showInterests;
  $('closeInterests').onclick=()=>$('interestsDialog').close();
  $('interestFilter').onchange=renderList;

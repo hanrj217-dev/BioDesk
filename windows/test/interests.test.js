@@ -30,8 +30,8 @@ test('fresh digest depth rejects shallow or reordered sections',()=>{
  const sections=digest.headings.map(heading=>({heading,body:'evidence '.repeat(650)}));
  const issue={papers:[{role:'main',sections}]};
  assert.equal(digest.depthFailure(issue),'');
- sections[7].body='One sentence.';
+ sections[6].body='One sentence.';
  assert.match(digest.depthFailure(issue),/Experimental Logic and Evidence/);
  [sections[1],sections[2]]=[sections[2],sections[1]];
- assert.match(digest.depthFailure(issue),/13 required headings/);
+ assert.match(digest.depthFailure(issue),/12 required headings/);
 });

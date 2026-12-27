@@ -18,3 +18,5 @@
 .article .selection-note { margin: 18px 0; }
 .article .selection-note > div { margin-top: 10px; }
 #modelStatus { margin: 6px 0; }
+
+.language-choice{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}.language-choice select{width:auto;max-width:115px}.toolbar-actions{flex-wrap:wrap}.jargon-action{padding:8px 20px;text-align:right}.jargon-action[hidden]{display:none}.glossary{padding:16px;border:1px solid #c6d9cd;border-radius:12px;margin:14px 0}.glossary dt{font-weight:600;margin-top:10px}.glossary dd{margin:4px 0 10px;line-height:1.5}

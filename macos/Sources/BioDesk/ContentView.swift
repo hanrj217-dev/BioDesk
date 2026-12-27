@@ -33,6 +33,7 @@ struct ContentView: View {
         }
         .tint(leafGreen)
         .background(Color(nsColor: .windowBackgroundColor))
+        .alert(item: $model.jargonResult) { entry in Alert(title: Text(entry.term), message: Text(entry.explanation), dismissButton: .default(Text("Done"))) }
         .sheet(isPresented: $model.showSettings) { PreferencesView().environmentObject(model) }
         .sheet(isPresented: $model.showResearchInterests) { ResearchInterestsSheet().environmentObject(model) }
     }
@@ -45,6 +46,10 @@ struct ContentView: View {
             }
             Spacer()
             HStack {
+                Picker("Summary", selection: $model.summaryLanguage) {
+                    ForEach(SummaryLanguage.allCases) { language in Text(language.label).tag(language) }
+                }.labelsHidden().frame(width: 110).help("Language for the next digest").disabled(model.busy)
+                    .onChange(of: model.summaryLanguage) { _ in model.savePreferences() }
                 Button { model.fontSize = max(13, model.fontSize - 1); model.savePreferences() } label: { Image(systemName: "textformat.size.smaller") }.help("Smaller text")
                 Button { model.fontSize = min(23, model.fontSize + 1); model.savePreferences() } label: { Image(systemName: "textformat.size.larger") }.help("Larger text")
                 Button { model.setReaderZoom(1) } label: { Text("\(Int((model.readerZoom * 100).rounded()))%") }.disabled(abs(model.readerZoom - 1) < 0.005).help("Reset reader zoom to 100%")
@@ -146,11 +151,20 @@ struct ReaderView: View {
                 HStack { Text("DAILY BIOLOGY").tracking(2); Rectangle().frame(height: 1).opacity(0.25) }.font(.system(size: 10, weight: .semibold)).foregroundColor(leafGreen)
                 Text(digest.readerTitle).font(.system(size: 34, weight: .regular, design: .serif)).fixedSize(horizontal: false, vertical: true)
                 if !digest.readerStory.isEmpty { MarkdownText(text: digest.readerStory, size: model.fontSize + 1).foregroundColor(.secondary) }
-                if !digest.selectionNote.isEmpty {
-                    DisclosureGroup("About this issue & source coverage") { MarkdownText(text: digest.selectionNote, size: 13).foregroundColor(.secondary).padding(.top, 8) }.font(.system(size: 12)).padding(13).background(leafGreen.opacity(0.045)).cornerRadius(8)
-                }
                 ForEach(digest.papers) { paper in
-                    PaperView(paper: paper).environmentObject(model)
+                    PaperView(paper: paper, language: digest.language ?? .english).environmentObject(model)
+                    if paper.role == "main" {
+                        DisclosureGroup("About this issue & source coverage") {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(digest.papers) { source in
+                                    Text(source.title).font(.system(size: 13, weight: .semibold))
+                                    Text([source.journal, source.publicationDate, source.doi.isEmpty ? "" : "DOI: " + source.doi, source.authors, source.affiliations, source.system, source.methods].filter { !$0.isEmpty }.joined(separator: " · "))
+                                        .font(.system(size: 12)).foregroundColor(.secondary).textSelection(.enabled)
+                                }
+                                if !digest.selectionNote.isEmpty { MarkdownText(text: digest.selectionNote, size: 13).foregroundColor(.secondary) }
+                            }.padding(.top, 8)
+                        }.font(.system(size: 12)).padding(13).background(leafGreen.opacity(0.045)).cornerRadius(8)
+                    }
                     if paper.id != digest.papers.last?.id { Divider().padding(.vertical, 7) }
                 }
                 Text("AI-assisted research notes · Verify critical claims against the linked original papers.").font(.system(size: 11)).foregroundColor(.secondary).padding(.top, 20)
@@ -210,7 +224,7 @@ struct ReaderMagnificationBridge: NSViewRepresentable {
 struct PaperView: View {
     @EnvironmentObject var model: AppModel
     let paper: Paper
-    @State private var showMetadata = false
+    var language: SummaryLanguage = .english
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
@@ -231,21 +245,32 @@ struct PaperView: View {
                 Label("Matches your interests: " + matchingInterests.joined(separator: " · "), systemImage: "scope")
                     .font(.system(size: 11, weight: .medium)).foregroundColor(leafGreen)
             }
-            DisclosureGroup(isExpanded: $showMetadata) {
-                VStack(alignment: .leading, spacing: 9) {
-                    metadata("Authors", paper.authors); metadata("Affiliations", paper.affiliations); metadata("System", paper.system); metadata("Methods", paper.methods); metadata("DOI", paper.doi)
-                }.padding(.top, 9)
-            } label: { Text("Citation, authors & methods").font(.system(size: 12)) }
             ForEach(Array(paper.sections.enumerated()), id: \.offset) { index, section in
-                Divider().padding(.top, index == 0 ? 8 : 18).padding(.bottom, 12)
-                PaperSectionView(paperID: paper.id, index: index, section: section).environmentObject(model)
+                if !MainPaperFormat.isPaperInformation(section.heading) {
+                    Divider().padding(.top, index == 0 ? 8 : 18).padding(.bottom, 12)
+                    PaperSectionView(paperID: paper.id, index: index, section: section, language: language).environmentObject(model)
+                    if section.heading.hasSuffix("Background") { glossary }
+                }
             }
+            if !paper.sections.contains(where: { $0.heading.hasSuffix("Background") }) { glossary }
             Button { model.selectPaper(paper.id); model.showChat = true } label: { Label("Discuss this paper", systemImage: "bubble.left").font(.system(size: 12, weight: .medium)) }.buttonStyle(.bordered).padding(.top, 5)
         }.padding(.vertical, 5)
     }
-    func metadata(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .top) { Text(label).foregroundColor(.secondary).frame(width: 70, alignment: .leading); Text(value.isEmpty ? "Not recorded" : value).textSelection(.enabled) }.font(.system(size: 12))
+    @ViewBuilder var glossary: some View {
+        let entries = model.jargon(for: paper)
+        if !entries.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(language.glossaryTitle).font(.headline)
+                ForEach(entries) { entry in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(entry.term).font(.system(size: model.fontSize, weight: .semibold))
+                        Text(entry.explanation).font(.system(size: model.fontSize)).textSelection(.enabled)
+                    }
+                }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(leafGreen.opacity(0.055)).cornerRadius(9)
+        }
     }
+
 }
 
 struct PaperSectionView: View {
@@ -253,24 +278,25 @@ struct PaperSectionView: View {
     let paperID: String
     let index: Int
     let section: PaperSection
+    var language: SummaryLanguage = .english
     private var key: String { HighlightKey.section(paperID: paperID, index: index) }
     private var selected: Set<String> { model.highlightedSentences(in: key) }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
-                Text(section.heading).font(.system(size: max(18, model.fontSize + 1), weight: .bold)).foregroundColor(.primary).fixedSize(horizontal: false, vertical: true)
+                Text(language.displayHeading(section.heading)).font(.system(size: max(18, model.fontSize + 1), weight: .bold)).foregroundColor(.primary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 14)
                 HStack(spacing: 5) {
                     Image(systemName: "highlighter").foregroundColor(selected.isEmpty ? .secondary : .orange)
                     Text(selected.isEmpty ? "Select text, then right-click" : "\(selected.count) highlighted").font(.caption2).foregroundColor(.secondary)
-                }.help("Select any sentence or phrase, then right-click and choose Highlight Selection")
+                }.help("Select any sentence or phrase, then right-click and choose Highlight Selection or Explain Jargon")
             }
             if section.heading.localizedCaseInsensitiveContains("figure") || section.heading.localizedCaseInsensitiveContains("result blocks") {
                 DisclosureGroup("Show detailed evidence") {
-                    MarkdownText(text: section.body, size: model.fontSize, highlights: selected, onToggleHighlight: { model.toggleSentenceHighlight($0, in: key) }).padding(.top, 10)
+                    MarkdownText(text: section.body, size: model.fontSize, highlights: selected, onToggleHighlight: { model.toggleSentenceHighlight($0, in: key) }, onExplainJargon: { value in Task { await model.explainJargon(value, paperID: paperID) } }).padding(.top, 10)
                 }.padding(13).background(leafGreen.opacity(0.045)).cornerRadius(8)
             } else {
-                MarkdownText(text: section.body, size: model.fontSize, highlights: selected, onToggleHighlight: { model.toggleSentenceHighlight($0, in: key) })
+                MarkdownText(text: section.body, size: model.fontSize, highlights: selected, onToggleHighlight: { model.toggleSentenceHighlight($0, in: key) }, onExplainJargon: { value in Task { await model.explainJargon(value, paperID: paperID) } })
             }
         }.padding(.bottom, 8)
     }
@@ -281,6 +307,7 @@ struct MarkdownText: View {
     var size: Double = 16
     var highlights: Set<String> = []
     var onToggleHighlight: ((String) -> Void)? = nil
+    var onExplainJargon: ((String) -> Void)? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach(Array(ReadingLayout.blocks(text).enumerated()), id: \.offset) { _, block in
@@ -304,7 +331,7 @@ struct MarkdownText: View {
     }
     @ViewBuilder func renderedText(_ value: String, size: Double, bold: Bool = false) -> some View {
         if let onToggleHighlight {
-            SelectableHighlightText(attributedText: appKitInline(value, size: size, bold: bold), highlights: highlights, onToggleHighlight: onToggleHighlight)
+            SelectableHighlightText(attributedText: appKitInline(value, size: size, bold: bold), highlights: highlights, onToggleHighlight: onToggleHighlight, onExplainJargon: onExplainJargon)
                 .frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
         } else {
             Text(inline(value)).font(.system(size: size, weight: bold ? .bold : .regular)).lineSpacing(7).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)

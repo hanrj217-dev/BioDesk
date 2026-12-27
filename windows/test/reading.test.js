@@ -1,0 +1,34 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const reading=require('../reading'),digest=require('../digest'),{Library,paperID}=require('../core'),interests=require('../interests');
+test('all three summary languages propagate through generation and recovery',()=>{
+ for(const language of Object.keys(reading.languages)){
+  const prompt=digest.digestPrompt({date:'2026-12-27',timeZone:'America/Chicago',workflow:'Legacy English only',ledger:[],interests:interests.empty(),language});
+  assert.ok(prompt.includes(reading.languages[language]));assert.ok(prompt.includes('Set language to '+language));
+  assert.ok(digest.recoveryPrompt(prompt,'none').includes('Set language to '+language));
+ }
+ assert.equal(reading.headingLabel('2. Background','zh-Hans'),'1. 背景');
+ assert.equal(reading.headingLabel('12. Research Takeaway','es'),'12. Conclusión para la investigación');
+ assert.ok(reading.isPaperInformation('1. Paper Information'));
+});
+test('Chinese text passes equivalent depth without whitespace and needs glossary',()=>{
+ const jargon=Array.from({length:5},(_,i)=>({term:'Term '+i,explanation:'解释'}));
+ const sections=digest.headings.map(heading=>({heading,body:'基因表达调控'.repeat(250)}));
+ const issue={language:'zh-Hans',papers:[{role:'main',sections,jargon}]};
+ assert.equal(digest.depthFailure(issue,'zh-Hans'),'');
+ assert.match(digest.depthFailure(issue,'es'),/language/);
+ assert.match(digest.depthFailure({...issue,papers:[{...issue.papers[0],jargon:[]}]},'zh-Hans'),/jargon/);
+});
+test('selected jargon persists in per-paper archive state, canonicalizes and deduplicates',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'biodesk-jargon-'));
+ try{
+  const library=new Library(root),id=paperID({doi:'10.1/test'});
+  library.saveJargon(id,{term:'  DNA  methylation ',explanation:'A chemical mark on DNA.'});
+  library.saveJargon(id,{term:'dna methylation',explanation:'A newer definition.'});
+  const saved=new Library(root).reader.jargon[id];
+  assert.equal(saved.length,1);assert.equal(saved[0].explanation,'A newer definition.');
+  assert.equal(reading.mergeJargon([{term:'DNA methylation',explanation:'Original'}],saved).length,1);
+  assert.equal(reading.term('a'.repeat(161)),'');
+  assert.match(reading.jargonPrompt({title:'P',sections:[],url:'https://example.org'},'DNA','es',true),/Spanish.*one or two short/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

@@ -4,6 +4,7 @@ import AppKit
 final class HighlightingTextView: NSTextView {
     var storedHighlights: Set<String> = []
     var onToggleHighlight: ((String) -> Void)?
+    var onExplainJargon: ((String) -> Void)? = nil
     private var measuredWidth: CGFloat = 0
 
     private var normalizedSelection: String {
@@ -19,6 +20,11 @@ final class HighlightingTextView: NSTextView {
         let highlight = NSMenuItem(title: TextHighlightSelection.menuTitle(selection: selection, highlighted: storedHighlights), action: #selector(toggleCurrentSelection), keyEquivalent: "")
         highlight.target = self
         menu.addItem(highlight)
+        if onExplainJargon != nil && JargonGlossary.term(selection) != nil {
+            let explain = NSMenuItem(title: "Explain Jargon", action: #selector(explainCurrentSelection), keyEquivalent: "")
+            explain.target = self
+            menu.addItem(explain)
+        }
         menu.addItem(.separator())
         let copyItem = NSMenuItem(title: "Copy", action: #selector(copy(_:)), keyEquivalent: "c")
         copyItem.keyEquivalentModifierMask = [.command]
@@ -30,6 +36,10 @@ final class HighlightingTextView: NSTextView {
     @objc private func toggleCurrentSelection() {
         let selection = normalizedSelection
         if !selection.isEmpty { onToggleHighlight?(selection) }
+    }
+
+    @objc private func explainCurrentSelection() {
+        if let term = JargonGlossary.term(normalizedSelection) { onExplainJargon?(term) }
     }
 
     override func layout() {
@@ -54,6 +64,7 @@ struct SelectableHighlightText: NSViewRepresentable {
     let attributedText: NSAttributedString
     let highlights: Set<String>
     var onToggleHighlight: ((String) -> Void)?
+    var onExplainJargon: ((String) -> Void)? = nil
 
     func makeNSView(context: Context) -> HighlightingTextView {
         let view = HighlightingTextView(frame: .zero)
@@ -76,6 +87,7 @@ struct SelectableHighlightText: NSViewRepresentable {
     func updateNSView(_ view: HighlightingTextView, context: Context) {
         view.storedHighlights = highlights
         view.onToggleHighlight = onToggleHighlight
+        view.onExplainJargon = onExplainJargon
         let rendered = NSMutableAttributedString(attributedString: attributedText)
         let source = rendered.string
         let fullRange = NSRange(location: 0, length: rendered.length)
