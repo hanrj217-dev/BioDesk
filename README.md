@@ -19,14 +19,10 @@ BioDesk is designed to help you decide which papers deserve your time. AI summar
 
 ## Download
 
-**Current release: v0.5.5 public preview**
-
-| Platform | Download |
-| --- | --- |
-| macOS 13+ · Apple Silicon / Intel | [macOS universal preview](https://github.com/hanrj217-dev/BioDesk/releases/download/v0.5.5-preview.1/BioDesk-macOS-universal-0.5.5-preview.zip) |
-| Windows 11 · x64 | [Windows portable preview](https://github.com/hanrj217-dev/BioDesk/releases/download/v0.5.5-preview.1/BioDesk-Windows-x64-0.5.5-preview.zip) |
-
-[Release notes and SHA-256 checksums](https://github.com/hanrj217-dev/BioDesk/releases/tag/v0.5.5-preview.1)
+| Platform | Download | Release notes and checksum |
+| --- | --- | --- |
+| macOS 13+ · Apple Silicon / Intel | [v0.5.7 macOS universal preview](https://github.com/hanrj217-dev/BioDesk/releases/download/v0.5.7-preview.1/BioDesk-macOS-universal-0.5.7-preview.zip) | [macOS release](https://github.com/hanrj217-dev/BioDesk/releases/tag/v0.5.7-preview.1) |
+| Windows 11 · x64 | [v0.5.5 Windows portable preview](https://github.com/hanrj217-dev/BioDesk/releases/download/v0.5.5-preview.1/BioDesk-Windows-x64-0.5.5-preview.zip) | [Windows release](https://github.com/hanrj217-dev/BioDesk/releases/tag/v0.5.5-preview.1) |
 
 Extract the ZIP and follow the included `START-HERE` guide. The macOS build is locally signed but not notarized; the Windows build is unsigned. Your operating system or institution may block these preview builds. Native Windows and Intel Mac testing is still pending.
 

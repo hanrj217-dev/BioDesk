@@ -4,6 +4,19 @@ const {selectionPrompt}=require('./interests');
 
 const {headings,languages,language:normalizedLanguage}=require('./reading');
 const minimums=new Map([[headings[0],80],[headings[4],220],[headings[6],650],[headings[9],120]]);
+const headingTitles=headings.map(heading=>heading.replace(/^\d+\. /,''));
+function restoreHeadingNumbers(issue){
+ const index=Array.isArray(issue?.papers)?issue.papers.findIndex(paper=>paper?.role==='main'):-1;
+ if(index<0)return issue;
+ const paper=issue.papers[index],sections=paper.sections;
+ if(!Array.isArray(sections)||sections.length!==headings.length||sections.some((section,i)=>{
+  const heading=typeof section?.heading==='string'?section.heading.trim():'';
+  return heading!==headings[i]&&heading!==headingTitles[i];
+ }))return issue;
+ const papers=[...issue.papers];
+ papers[index]={...paper,sections:sections.map((section,i)=>({...section,heading:headings[i]}))};
+ return {...issue,papers};
+}
 const wordCount=text=>{if(typeof text!=='string')return 0;const han=(text.match(/\p{Script=Han}/gu)||[]).length;return Math.floor(han/2)+text.replace(/\p{Script=Han}/gu,' ').trim().split(/\s+/).filter(Boolean).length;};
 function depthFailure(issue,expectedLanguage){
  const main=issue?.papers?.find(paper=>paper?.role==='main'),sections=main?.sections;
@@ -54,4 +67,4 @@ ${JSON.stringify(issue)}
 </format_repair>`;
 }
 
-module.exports={headings,depthFailure,digestPrompt,recoveryPrompt,repairPrompt};
+module.exports={headings,restoreHeadingNumbers,depthFailure,digestPrompt,recoveryPrompt,repairPrompt};

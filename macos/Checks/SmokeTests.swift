@@ -235,8 +235,22 @@ import AppKit
             return PaperSection(heading: heading, body: "- " + String(repeating: "verified ", count: count))
         }
         try structuredIssue.validate(expectedDate: "2026-10-20")
+        var unnumberedIssue = structuredIssue
+        for index in unnumberedIssue.papers[mainIndex].sections.indices {
+            unnumberedIssue.papers[mainIndex].sections[index].heading = SummaryLanguage.english.headings[index]
+        }
+        let normalizedIssue = try Digest.decodeGenerated(from: lib.encoder.encode(unnumberedIssue), using: lib.decoder)
+        try normalizedIssue.validate(expectedDate: "2026-10-20")
+        check(normalizedIssue == structuredIssue, "Generated digest restores missing heading numbers without altering paper content")
+        unnumberedIssue.papers[mainIndex].sections[0].body = "Too short."
+        let shallow = try Digest.decodeGenerated(from: lib.encoder.encode(unnumberedIssue), using: lib.decoder)
+        rejects("Adding heading numbers still rejects a shallow main paper") { try shallow.validate(expectedDate: "2026-10-20") }
+        unnumberedIssue.papers[mainIndex].sections[0].heading = "2. Background"
+        let wrongNumber = try Digest.decodeGenerated(from: lib.encoder.encode(unnumberedIssue), using: lib.decoder)
+        check(!MainPaperFormat.matches(wrongNumber.papers[mainIndex].sections), "A wrong explicit section number is not normalized")
         var malformedStructure = structuredIssue
         malformedStructure.papers[mainIndex].sections.swapAt(4, 5)
+        malformedStructure = try Digest.decodeGenerated(from: lib.encoder.encode(malformedStructure), using: lib.decoder)
         rejects("Generated main paper with reordered sections rejected") { try malformedStructure.validate(expectedDate: "2026-10-20") }
         var malformedGeneratedIssue = structuredIssue
         malformedGeneratedIssue.papers[mainIndex].sections = MainPaperFormat.sectionHeadings.map {

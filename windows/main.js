@@ -6,7 +6,7 @@ const {Library,atomic,readJSON,materializeResource,dayKey,dueDay,paperID,safeURL
 const {Runner,findCodex,codexArgs,validateEvents}=require('./engines');
 const interests=require('./interests'),reading=require('./reading');
 const fieldGlossary=require('./field-glossary');
-const {digestPrompt,recoveryPrompt,repairPrompt,depthFailure}=require('./digest');
+const {digestPrompt,recoveryPrompt,repairPrompt,depthFailure,restoreHeadingNumbers}=require('./digest');
 
 let win,tray,library,issues=[],settings,runner,timer,busy=false,status='',error=null,authenticated=false,quitting=false;
 const defaults={automatic:false,summaryLanguage:'en',followUp:'codex',lmStudioHost:'http://127.0.0.1:1234',lmStudioModel:'',codexPath:'',codexModel:'',attempt:null,researchInterests:interests.empty()};
@@ -65,7 +65,7 @@ async function runDigest(prompt,{exe,schema,model}){
  validateEvents(result.stdout,true);
  if(!fs.existsSync(output))throw Error('Codex did not produce an issue.');
  if(fs.statSync(output).size>2_000_000)throw Error('The digest exceeded the size limit.');
- try{return JSON.parse(fs.readFileSync(output,'utf8'));}
+ try{return restoreHeadingNumbers(JSON.parse(fs.readFileSync(output,'utf8')));}
  catch{throw Error('Codex returned invalid JSON. The response was retained in runs.');}
 }
 

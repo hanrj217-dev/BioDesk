@@ -73,6 +73,15 @@ enum MainPaperFormat {
     static func matches(_ sections: [PaperSection]) -> Bool {
         sections.map { $0.heading.trimmingCharacters(in: .whitespacesAndNewlines) } == sectionHeadings
     }
+    static func restoringHeadingNumbers(_ sections: [PaperSection]) -> [PaperSection]? {
+        guard sections.count == sectionHeadings.count else { return nil }
+        let titles = SummaryLanguage.english.headings
+        for (index, section) in sections.enumerated() {
+            let heading = section.heading.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard heading == sectionHeadings[index] || heading == titles[index] else { return nil }
+        }
+        return zip(sectionHeadings, sections).map { PaperSection(heading: $0.0, body: $0.1.body) }
+    }
     static func wordCount(_ text: String) -> Int {
         var han = 0
         var remaining = ""
@@ -143,6 +152,22 @@ struct Digest: Codable, Identifiable, Hashable {
     var markdown: String {
         if let importedMarkdown = importedMarkdown { return importedMarkdown }
         return "# \(readerTitle)\n\n\(date)\n\n\(readerStory)\n\n\(overview)\n\n\(selectionNote)\n\n" + papers.map(\.markdown).joined(separator: "\n\n---\n\n")
+    }
+    static func decodeGenerated(from data: Data, using decoder: JSONDecoder) throws -> Digest {
+        var digest = try decoder.decode(Digest.self, from: data)
+        if let index = digest.papers.firstIndex(where: { $0.role == "main" }),
+           let sections = MainPaperFormat.restoringHeadingNumbers(digest.papers[index].sections) {
+            digest.papers[index].sections = sections
+        }
+        return digest
+    }
+    func generatedFormatFailure(language: SummaryLanguage) -> String? {
+        guard self.language == language else { return "The digest did not return the selected summary language." }
+        guard let main = mainPaper, let jargon = main.jargon, (5...12).contains(jargon.count),
+              JargonGlossary.merged(generated: jargon, saved: []).count == jargon.count else {
+            return "The main paper needs 5–12 distinct plain-language glossary terms."
+        }
+        return MainPaperFormat.depthFailure(main.sections)
     }
     func validate(expectedDate: String? = nil, covered: Set<String> = []) throws {
         guard schemaVersion == 1, Day.parse(date) != nil, expectedDate == nil || date == expectedDate else { throw BioError.message("The digest has an unsupported version or an invalid reporting date.") }

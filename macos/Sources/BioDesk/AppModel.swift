@@ -223,14 +223,14 @@ import UniformTypeIdentifiers
             var result = try await runner.codex.run(prompt: prompt, library: library, model: codexModel, schema: schema)
             var responseFile = library.runsURL.appendingPathComponent("\(today)-\(UUID().uuidString).json")
             try Data(result.text.utf8).write(to: responseFile, options: .atomic)
-            var digest = try library.decoder.decode(Digest.self, from: Data(result.text.utf8))
+            var digest = try Digest.decodeGenerated(from: Data(result.text.utf8), using: library.decoder)
             if DigestRecovery.needsAlternative(digest) {
                 status = "First choices lacked complete text · finding an alternative paper…"
                 let recoveryPrompt = try Resources.digestRecoveryPrompt(date: today, library: library, issues: issues, failedSelectionNote: digest.selectionNote, interests: interests, language: language)
                 result = try await runner.codex.run(prompt: recoveryPrompt, library: library, model: codexModel, schema: schema)
                 responseFile = library.runsURL.appendingPathComponent("\(today)-alternative-\(UUID().uuidString).json")
                 try Data(result.text.utf8).write(to: responseFile, options: .atomic)
-                digest = try library.decoder.decode(Digest.self, from: Data(result.text.utf8))
+                digest = try Digest.decodeGenerated(from: Data(result.text.utf8), using: library.decoder)
             }
             if DigestRecovery.needsAlternative(digest) {
                 if interests.isActive {
@@ -238,15 +238,15 @@ import UniformTypeIdentifiers
                 }
                 throw BioError.message("Full-text verification was unavailable for this run. BioDesk did not save an abstract-only issue. The detailed coverage note is saved with this run in your local BioDesk library.")
             }
-            if let failure = newDigestFailure(digest, language: language) {
+            if let failure = digest.generatedFormatFailure(language: language) {
                 status = "Verified paper found · repairing the reading format and evidence depth…"
                 let repairPrompt = try Resources.digestRepairPrompt(date: today, library: library, issues: issues, failedDigest: digest, failure: failure, interests: interests, language: language)
                 result = try await runner.codex.run(prompt: repairPrompt, library: library, model: codexModel, schema: schema)
                 responseFile = library.runsURL.appendingPathComponent("\(today)-repaired-\(UUID().uuidString).json")
                 try Data(result.text.utf8).write(to: responseFile, options: .atomic)
-                digest = try library.decoder.decode(Digest.self, from: Data(result.text.utf8))
+                digest = try Digest.decodeGenerated(from: Data(result.text.utf8), using: library.decoder)
             }
-            if let failure = newDigestFailure(digest, language: language) { throw BioError.message(failure) }
+            if let failure = digest.generatedFormatFailure(language: language) { throw BioError.message(failure) }
             try digest.validate(expectedDate: today, covered: library.covered(issues))
             try library.add(digest); try refresh()
             if filterByInterests && !researchInterests.matches(digest) {
@@ -257,11 +257,6 @@ import UniformTypeIdentifiers
                 status = "Today’s issue is ready · researched with Codex"
             }
         } catch { self.error = ErrorReport.from(error); status = "Generation needs attention. Your archive is safe."; retryAfter = Date().addingTimeInterval(3600) }
-    }
-    private func newDigestFailure(_ digest: Digest, language: SummaryLanguage) -> String? {
-        guard digest.language == language else { return "The digest did not return the selected summary language." }
-        guard let main = digest.mainPaper, let jargon = main.jargon, (5...12).contains(jargon.count), JargonGlossary.merged(generated: jargon, saved: []).count == jargon.count else { return "The main paper needs 5–12 distinct plain-language glossary terms." }
-        return MainPaperFormat.depthFailure(main.sections)
     }
     func jargon(for paper: Paper) -> [JargonEntry] {
         JargonGlossary.merged(generated: paper.jargon ?? [], saved: state.jargon[paper.id] ?? [])

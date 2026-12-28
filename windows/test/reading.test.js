@@ -19,6 +19,23 @@ test('Chinese text passes equivalent depth without whitespace and needs glossary
  assert.match(digest.depthFailure(issue,'es'),/language/);
  assert.match(digest.depthFailure({...issue,papers:[{...issue.papers[0],jargon:[]}]},'zh-Hans'),/jargon/);
 });
+test('normalizes matching unnumbered headings before validation and preserves the evidence checks',()=>{
+ const jargon=Array.from({length:5},(_,i)=>({term:'Term '+i,explanation:'Plain explanation'}));
+ const sections=digest.headings.map(heading=>({heading:heading.replace(/^\d+\. /,''),body:'verified '.repeat(660)}));
+ const issue={language:'en',papers:[{role:'main',sections,jargon}]};
+ const normalized=digest.restoreHeadingNumbers(issue);
+ assert.equal(digest.depthFailure(normalized,'en'),'');
+ assert.deepEqual(normalized.papers[0].sections.map(s=>s.heading),digest.headings);
+ assert.deepEqual(normalized.papers[0].sections.map(s=>s.body),sections.map(s=>s.body));
+ assert.equal(sections[0].heading,'Background');
+ sections[6].body='Too short.';
+ assert.match(digest.depthFailure(digest.restoreHeadingNumbers(issue),'en'),/Experimental Logic and Evidence/);
+ sections[0].heading='2. Background';
+ assert.match(digest.depthFailure(digest.restoreHeadingNumbers(issue),'en'),/12 required headings/);
+ sections[0].heading='Background';
+ [sections[0],sections[1]]=[sections[1],sections[0]];
+ assert.match(digest.depthFailure(digest.restoreHeadingNumbers(issue),'en'),/12 required headings/);
+});
 test('selected jargon persists in per-paper archive state, canonicalizes and deduplicates',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'biodesk-jargon-'));
  try{
