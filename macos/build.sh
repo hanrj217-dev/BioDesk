@@ -20,8 +20,11 @@ done
 xcrun lipo -create "$stage/Paperase-arm64" "$stage/Paperase-x86_64" -output "$app/Contents/MacOS/Paperase"
 xcrun lipo "$app/Contents/MacOS/Paperase" -verify_arch arm64 x86_64
 cp "$project/Packaging/Info.plist" "$app/Contents/Info.plist"
-for resource in digest-instructions.txt digest-schema.json digest-style-schema.json field-glossary.json; do
+for resource in digest-instructions.txt digest-schema.json digest-style-schema.json digest-translation-schema.json field-glossary.json; do
     cp "$project/Sources/BioDesk/Resources/$resource" "$resources/Resources/"
+done
+for localization in "$project"/Sources/BioDesk/Resources/*.lproj; do
+    ditto "$localization" "$resources/Resources/${localization##*/}"
 done
 xcrun swiftc -sdk "$sdk" -module-cache-path "$stage/icon-cache" \
     "$project/Packaging/MakeIcon.swift" -o "$stage/make-icon"

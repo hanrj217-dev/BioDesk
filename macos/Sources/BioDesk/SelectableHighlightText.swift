@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 
 final class HighlightingTextView: NSTextView {
+    var interfaceLanguage: SummaryLanguage = .english
     var storedHighlights: Set<String> = []
     var onToggleHighlight: ((String) -> Void)?
     var onExplainJargon: ((String) -> Void)? = nil
@@ -17,16 +18,16 @@ final class HighlightingTextView: NSTextView {
         let selection = normalizedSelection
         guard !selection.isEmpty, onToggleHighlight != nil else { return super.menu(for: event) }
         let menu = NSMenu()
-        let highlight = NSMenuItem(title: TextHighlightSelection.menuTitle(selection: selection, highlighted: storedHighlights), action: #selector(toggleCurrentSelection), keyEquivalent: "")
+        let highlight = NSMenuItem(title: interfaceLanguage.ui(TextHighlightSelection.menuTitle(selection: selection, highlighted: storedHighlights)), action: #selector(toggleCurrentSelection), keyEquivalent: "")
         highlight.target = self
         menu.addItem(highlight)
         if onExplainJargon != nil && JargonGlossary.term(selection) != nil {
-            let explain = NSMenuItem(title: "Explain Jargon", action: #selector(explainCurrentSelection), keyEquivalent: "")
+            let explain = NSMenuItem(title: interfaceLanguage.ui("Explain Jargon"), action: #selector(explainCurrentSelection), keyEquivalent: "")
             explain.target = self
             menu.addItem(explain)
         }
         menu.addItem(.separator())
-        let copyItem = NSMenuItem(title: "Copy", action: #selector(copy(_:)), keyEquivalent: "c")
+        let copyItem = NSMenuItem(title: interfaceLanguage.ui("Copy"), action: #selector(copy(_:)), keyEquivalent: "c")
         copyItem.keyEquivalentModifierMask = [.command]
         copyItem.target = self
         menu.addItem(copyItem)
@@ -61,6 +62,7 @@ final class HighlightingTextView: NSTextView {
 
 struct SelectableHighlightText: NSViewRepresentable {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.locale) private var locale
     let attributedText: NSAttributedString
     let highlights: Set<String>
     var onToggleHighlight: ((String) -> Void)?
@@ -85,6 +87,7 @@ struct SelectableHighlightText: NSViewRepresentable {
     }
 
     func updateNSView(_ view: HighlightingTextView, context: Context) {
+        view.interfaceLanguage = SummaryLanguage(rawValue: locale.identifier) ?? .english
         view.storedHighlights = highlights
         view.onToggleHighlight = onToggleHighlight
         view.onExplainJargon = onExplainJargon

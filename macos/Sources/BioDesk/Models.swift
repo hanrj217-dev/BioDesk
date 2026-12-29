@@ -20,9 +20,17 @@ enum SummaryLanguage: String, Codable, CaseIterable, Identifiable {
         case .spanish: return ["Contexto", "¿Qué se sabía?", "¿Qué se desconocía?", "Planteamiento de la investigación", "¿Por qué estos métodos?", "Hallazgo principal en una frase", "Lógica experimental y evidencia", "Por qué importa el estudio", "Puente interdisciplinario", "Limitaciones y debilidades", "Preguntas abiertas y próximos experimentos", "Conclusión para la investigación"]
         }
     }
+    var locale: Locale { Locale(identifier: rawValue) }
+    private static func headingIndex(_ heading: String) -> Int? {
+        let base = heading.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "^\\d+[.)．]\\s*", with: "", options: .regularExpression)
+        return allCases.lazy.compactMap { language in
+            language.headings.firstIndex { $0.caseInsensitiveCompare(base) == .orderedSame }
+        }.first
+    }
+    static func isStandardHeading(_ heading: String) -> Bool { headingIndex(heading) != nil }
     func displayHeading(_ heading: String) -> String {
-        let base = heading.replacingOccurrences(of: "^\\d+\\.\\s*", with: "", options: .regularExpression)
-        guard let index = Self.english.headings.firstIndex(of: base) else { return heading }
+        guard let index = Self.headingIndex(heading) else { return heading }
         return "\(index + 1). \(headings[index])"
     }
 }
@@ -245,6 +253,10 @@ struct ErrorReport: Identifiable, Equatable {
     var summary: String { "\(code) - \(title): \(message)" }
     var displayText: String { ([summary, "Fix workflow:"] + workflow.enumerated().map { "\($0.offset + 1). \($0.element)" }).joined(separator: "\n") }
 
+    func summary(in language: SummaryLanguage) -> String {
+        "\(code) - \(language.ui(title)): \(language.ui(message))"
+    }
+
     static func from(_ error: Error) -> ErrorReport {
         classify(error.localizedDescription)
     }
@@ -366,16 +378,17 @@ struct DigestSchedule: Equatable {
         return existing.contains(today) ? nil : today
     }
 
-    func label(locale: Locale = .current, timeZone: TimeZone = .current) -> String {
-        let dayNames = [1: "Sun", 2: "Mon", 3: "Tue", 4: "Wed", 5: "Thu", 6: "Fri", 7: "Sat"]
+    func label(locale: Locale = .current, timeZone: TimeZone = .current, language: SummaryLanguage = .english) -> String {
         let days: String
-        if weekdays == Set(1...7) { days = "Every day" }
-        else if weekdays == Set(2...6) { days = "Weekdays" }
-        else { days = weekdays.sorted().compactMap { dayNames[$0] }.joined(separator: ", ") }
+        if weekdays == Set(1...7) { days = language.ui("Every day") }
+        else if weekdays == Set(2...6) { days = language.ui("Weekdays") }
+        else { days = weekdays.sorted().map { language.weekday($0) }.joined(separator: ", ") }
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = timeZone
         let time = calendar.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: hour, minute: minute)) ?? Date()
-        let formatter = DateFormatter(); formatter.locale = locale; formatter.timeZone = timeZone; formatter.dateFormat = "h:mm a"
-        return "\(days) at \(formatter.string(from: time))"
+        let formatter = DateFormatter(); formatter.locale = locale; formatter.timeZone = timeZone
+        if language == .english { formatter.dateFormat = "h:mm a" }
+        else { formatter.setLocalizedDateFormatFromTemplate("jm") }
+        return language.ui("%@ at %@", days, formatter.string(from: time))
     }
 }
 

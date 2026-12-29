@@ -66,6 +66,11 @@ struct ResearchInterests: Codable, Equatable {
         return (fieldNames + topics).joined(separator: " · ")
     }
 
+    func localizedSummary(in language: SummaryLanguage) -> String {
+        guard isActive else { return language.ui("All biology") }
+        return (fieldNames.map { language.ui($0) } + topics).joined(separator: " · ")
+    }
+
     // Field matching uses the central metadata rather than incidental mentions
     // in long background sections. Specific topics can match the saved summary.
     func matchingLabels(for paper: Paper) -> [String] {

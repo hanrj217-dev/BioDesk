@@ -9,14 +9,14 @@ struct DigestStyleConversationView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Digest Style").font(.system(size: 26, design: .serif))
+                Text(model.t("Digest Style")).font(.system(size: 26, design: .serif))
                 Spacer()
-                Button("Done") { dismiss() }
+                Button(model.t("Done")) { dismiss() }
             }
-            Text("Tell Codex how you like to read a digest. Review its suggestion before applying it to future issues.")
+            Text(model.t("Tell Codex how you like to read a digest. Review its suggestion before applying it to future issues."))
                 .font(.callout).foregroundColor(.secondary)
             if !model.digestStyle.applied.isEmpty {
-                DisclosureGroup("Active style") {
+                DisclosureGroup(model.t("Active style")) {
                     Text(model.digestStyle.applied).textSelection(.enabled).padding(.top, 5)
                 }
             }
@@ -24,18 +24,18 @@ struct DigestStyleConversationView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if model.digestStyle.turns.isEmpty {
-                            Text("Try “Use shorter paragraphs and explain unfamiliar assays in plain language.”")
+                            Text(model.t("Try “Use shorter paragraphs and explain unfamiliar assays in plain language.”"))
                                 .foregroundColor(.secondary)
                         }
                         ForEach(Array(model.digestStyle.turns.enumerated()), id: \.offset) { _, turn in
-                            bubble("You", text: turn.advice, isReader: true)
+                            bubble(model.t("You"), text: turn.advice, isReader: true)
                             bubble("Codex", text: turn.reply, isReader: false)
                         }
                         if let pending = model.digestStyle.pending {
                             VStack(alignment: .leading, spacing: 10) {
-                                Text("Proposed style").font(.headline)
+                                Text(model.t("Proposed style")).font(.headline)
                                 Text(pending).textSelection(.enabled)
-                                Button("Apply style") { model.applyDigestStyle() }
+                                Button(model.t("Apply style")) { model.applyDigestStyle() }
                                     .buttonStyle(.borderedProminent).disabled(model.busy)
                             }.frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(12).background(Color.accentColor.opacity(0.09)).cornerRadius(9)
@@ -47,31 +47,31 @@ struct DigestStyleConversationView: View {
                 .onAppear { proxy.scrollTo("style-end", anchor: .bottom) }
                 .onChange(of: model.digestStyle) { _ in proxy.scrollTo("style-end", anchor: .bottom) }
             }
-            TextField("How should the next digest read?", text: $advice, axis: .vertical)
+            TextField(model.t("How should the next digest read?"), text: $advice, axis: .vertical)
                 .lineLimit(2...4).textFieldStyle(.roundedBorder).disabled(model.proposingStyle)
             HStack {
                 if model.proposingStyle {
                     ProgressView().controlSize(.small)
-                    Button("Cancel") { model.runner.cancel() }
+                    Button(model.t("Cancel")) { model.runner.cancel() }
                 } else {
-                    Button("Reset style…") { confirmReset = true }
+                    Button(model.t("Reset style…")) { confirmReset = true }
                         .disabled(model.busy || model.digestStyle == DigestStyle())
                 }
                 Spacer()
-                Button("Send") {
+                Button(model.t("Send")) {
                     Task { if await model.proposeDigestStyle(advice) { advice = "" } }
                 }.buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: .command)
                     .disabled(model.busy || model.checkingCodex || advice.count > DigestStyle.textLimit ||
                               advice.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            if !model.styleMessage.isEmpty { Text(model.styleMessage).font(.caption).textSelection(.enabled) }
+            if !model.styleMessage.isEmpty { Text(model.t(model.styleMessage)).font(.caption).textSelection(.enabled) }
         }
         .padding(24).frame(width: 620, height: 600)
         .onAppear { model.loadDigestStyle() }
-        .alert("Reset your style conversation?", isPresented: $confirmReset) {
-            Button("Reset style", role: .destructive) { model.resetDigestStyle() }
-            Button("Cancel", role: .cancel) { }
-        } message: { Text("This clears the saved conversation and its presentation preferences.") }
+        .alert(model.t("Reset your style conversation?"), isPresented: $confirmReset) {
+            Button(model.t("Reset style"), role: .destructive) { model.resetDigestStyle() }
+            Button(model.t("Cancel"), role: .cancel) { }
+        } message: { Text(model.t("This clears the saved conversation and its presentation preferences.")) }
     }
 
     private func bubble(_ sender: String, text: String, isReader: Bool) -> some View {

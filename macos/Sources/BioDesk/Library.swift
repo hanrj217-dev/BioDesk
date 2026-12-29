@@ -29,6 +29,22 @@ final class Library {
         try save(digest, to: url)
         // JSON is the source of truth. Markdown export is an explicit reader action.
     }
+    private func translationURL(for digest: Digest, language: SummaryLanguage) throws -> URL {
+        let sourceID = stableID(String(decoding: try encoder.encode(digest), as: UTF8.self))
+        return root.appendingPathComponent("translations").appendingPathComponent("\(sourceID)-\(language.rawValue).json")
+    }
+    func translation(for digest: Digest, language: SummaryLanguage) throws -> Digest? {
+        let url = try translationURL(for: digest, language: language)
+        guard fm.fileExists(atPath: url.path) else { return nil }
+        return try decoder.decode(DigestTranslation.self, from: Data(contentsOf: url)).applying(to: digest, language: language)
+    }
+    func saveTranslation(_ translation: DigestTranslation, for digest: Digest, language: SummaryLanguage) throws -> Digest {
+        let translated = try translation.applying(to: digest, language: language)
+        let url = try translationURL(for: digest, language: language)
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try save(translation, to: url)
+        return translated
+    }
     func messages(for paperID: String) throws -> [ChatMessage] {
         let path = chatsURL.appendingPathComponent(stableID(paperID) + ".json")
         guard fm.fileExists(atPath: path.path) else { return [] }

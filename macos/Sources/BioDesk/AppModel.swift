@@ -35,7 +35,7 @@ import UniformTypeIdentifiers
         do {
             digestStyle = try library.digestStyle()
             styleMessage = ""
-        } catch { styleMessage = ErrorReport.from(error).summary }
+        } catch { styleMessage = ErrorReport.from(error).summary(in: summaryLanguage) }
     }
 
     func proposeDigestStyle(_ advice: String) async -> Bool {
@@ -62,7 +62,7 @@ import UniformTypeIdentifiers
             digestStyle = style
             return true
         } catch {
-            styleMessage = ErrorReport.from(error).summary
+            styleMessage = ErrorReport.from(error).summary(in: summaryLanguage)
             return false
         }
     }
@@ -76,7 +76,7 @@ import UniformTypeIdentifiers
             try library.saveDigestStyle(style)
             digestStyle = style
             styleMessage = "Style applied to future digests."
-        } catch { styleMessage = ErrorReport.from(error).summary }
+        } catch { styleMessage = ErrorReport.from(error).summary(in: summaryLanguage) }
     }
 
     func resetDigestStyle() {
@@ -86,7 +86,7 @@ import UniformTypeIdentifiers
             try library.saveDigestStyle(fresh)
             digestStyle = fresh
             styleMessage = "Style conversation reset."
-        } catch { styleMessage = ErrorReport.from(error).summary }
+        } catch { styleMessage = ErrorReport.from(error).summary(in: summaryLanguage) }
     }
     func checkCodexConnection(login: Bool = false, readyCheck: Bool = false) async {
         guard !checkingCodex else { return }
@@ -105,10 +105,18 @@ import UniformTypeIdentifiers
             } else {
                 codexConnectionStatus = CodexConnection.summary(exitStatus: code)
             }
-        } catch { codexConnectionStatus = ErrorReport.from(error).summary }
+        } catch { codexConnectionStatus = ErrorReport.from(error).summary(in: summaryLanguage) }
     }
     @Published var fontSize: Double = UserDefaults.standard.object(forKey: "fontSize") as? Double ?? 16
-    @Published var summaryLanguage = SummaryLanguage(rawValue: UserDefaults.standard.string(forKey: "summaryLanguage") ?? "") ?? .english
+    @Published private(set) var summaryLanguage = SummaryLanguage(rawValue: UserDefaults.standard.string(forKey: "summaryLanguage") ?? "") ?? .english
+    @Published private(set) var translatedIssue: Digest?
+    @Published var showOriginalIssue = false
+    @Published private(set) var translatingIssue = false
+    func t(_ key: String) -> String { summaryLanguage.ui(key) }
+    func t(_ key: String, _ arguments: CVarArg...) -> String {
+        String(format: t(key), locale: summaryLanguage.locale, arguments: arguments)
+    }
+    var localizedSchedule: String { digestSchedule.label(locale: summaryLanguage.locale, language: summaryLanguage) }
     @Published var automatic = UserDefaults.standard.object(forKey: "automatic") as? Bool ?? false
     @Published var scheduleHour: Int = UserDefaults.standard.object(forKey: "scheduleHour") as? Int ?? 9
     @Published var scheduleMinute: Int = UserDefaults.standard.object(forKey: "scheduleMinute") as? Int ?? 0
@@ -128,7 +136,8 @@ import UniformTypeIdentifiers
     var observers: [NSObjectProtocol] = []
     var retryAfter = Date.distantPast
     var selectedIssue: Digest? { issues.first { $0.date == selectedDate } }
-    var selectedPaper: Paper? { selectedIssue?.papers.first { $0.id == selectedPaperID } ?? selectedIssue?.papers.first }
+    var readingIssue: Digest? { showOriginalIssue ? selectedIssue : translatedIssue ?? selectedIssue }
+    var selectedPaper: Paper? { readingIssue?.papers.first { $0.id == selectedPaperID } ?? readingIssue?.papers.first }
     var visibleIssues: [Digest] {
         issues.filter { d in
             (search.isEmpty || d.markdown.localizedCaseInsensitiveContains(search) || d.papers.contains(where: { $0.field.localizedCaseInsensitiveContains(search) })) &&
@@ -210,8 +219,60 @@ import UniformTypeIdentifiers
     }
     func select(_ date: String?, markAsRead: Bool = true) {
         guard date == nil || issues.contains(where: { $0.id == date }) else { return }
-        selectedDate = date; selectedPaperID = selectedIssue?.papers.first?.id; loadMessages()
+        selectedDate = date
+        selectedPaperID = selectedIssue?.papers.first?.id
+        loadTranslation()
+        loadMessages()
         if markAsRead, let id = date, state.read.insert(id).inserted { persistState() }
+    }
+    func changeLanguage(_ language: SummaryLanguage) async {
+        guard summaryLanguage != language, !busy else { return }
+        summaryLanguage = language
+        savePreferences()
+        loadTranslation()
+        status = translatedIssue == nil ? "Your research, kept in one place." : "Translation ready."
+        await translateCurrentIssue()
+    }
+    private func loadTranslation() {
+        showOriginalIssue = false
+        translatedIssue = nil
+        guard let source = selectedIssue, (source.language ?? .english) != summaryLanguage else { return }
+        // A damaged cached translation can be regenerated from its original.
+        translatedIssue = try? library?.translation(for: source, language: summaryLanguage)
+    }
+    func translateCurrentIssue() async {
+        guard !busy, let library, let source = selectedIssue, translatedIssue == nil else { return }
+        let language = summaryLanguage
+        guard (source.language ?? .english) != language else { return }
+        guard CodexRunner.executable() != nil else {
+            status = "Connect Codex in Settings to translate this digest."
+            return
+        }
+        busy = true
+        translatingIssue = true
+        error = nil
+        status = "Translating the open digest with Codex…"
+        defer { translatingIssue = false; busy = false }
+        do {
+            let prompt = try DigestTranslation.prompt(for: source, to: language, encoder: library.encoder)
+            let schema = try Resources.materialized("digest-translation-schema.json", library: library)
+            let response = try await runner.codex.run(prompt: prompt, library: library, model: codexModel,
+                                                      schema: schema, seconds: 600, webSearch: false)
+            let translation = try library.decoder.decode(DigestTranslation.self, from: Data(response.text.utf8))
+            let digest = try library.saveTranslation(translation, for: source, language: language)
+            if selectedIssue == source && summaryLanguage == language {
+                translatedIssue = digest
+                showOriginalIssue = false
+            }
+            status = "Translation ready."
+        } catch {
+            let report = ErrorReport.from(error)
+            self.error = ErrorReport(code: "BD-TR-001", title: "Digest translation failed", message: report.message, workflow: [
+                "Check the Codex connection in Settings.",
+                "Open the issue and choose Translate digest to try again."
+            ])
+            status = "Translation failed. The original digest is still available."
+        }
     }
     func selectPaper(_ id: String) { selectedPaperID = id; loadMessages() }
     func loadMessages() {
@@ -313,7 +374,10 @@ import UniformTypeIdentifiers
         JargonGlossary.merged(generated: paper.jargon ?? [], saved: state.jargon[paper.id] ?? [])
     }
     func explainJargon(_ selection: String, paperID: String) async {
-        guard let digest = issues.first(where: { $0.papers.contains(where: { $0.id == paperID }) }), let paper = digest.papers.first(where: { $0.id == paperID }), let term = JargonGlossary.term(selection) else { return }
+        let digest = readingIssue?.papers.contains(where: { $0.id == paperID }) == true ? readingIssue
+            : issues.first { $0.papers.contains { $0.id == paperID } }
+        guard let digest, let paper = digest.papers.first(where: { $0.id == paperID }),
+              let term = JargonGlossary.term(selection) else { return }
         let key = JargonGlossary.lookupKey(term)
         if !key.isEmpty, let existing = jargon(for: paper).first(where: { JargonGlossary.lookupKey($0.term) == key }) {
             jargonResult = existing
@@ -326,7 +390,7 @@ import UniformTypeIdentifiers
         }
         guard !busy, let library else { return }
         guard canAsk else { showSettings = true; return }
-        let language = digest.language ?? summaryLanguage
+        let language = summaryLanguage
         let engine = followUpEngine
         let prompt = JargonGlossary.prompt(paper: paper, selected: term, language: language, local: engine == .lmStudio)
         busy = true; error = nil; status = "Explaining selected jargon…"
@@ -353,7 +417,7 @@ import UniformTypeIdentifiers
         do {
             var history = try library.messages(for: paper.id)
             let engine = followUpEngine
-            let prompt = ContextBuilder.followUp(paper: paper, messages: history, question: q, local: engine == .lmStudio, language: selectedIssue?.language ?? summaryLanguage)
+            let prompt = ContextBuilder.followUp(paper: paper, messages: history, question: q, local: engine == .lmStudio, language: summaryLanguage)
             history.append(ChatMessage(role: "user", text: q)); try library.saveMessages(history, for: paper.id)
             if selectedPaper?.id == paper.id { messages = history }
             let answer: APIResult
@@ -362,7 +426,7 @@ import UniformTypeIdentifiers
                 provider = "Codex"; status = "Codex is preparing your answer…"
                 answer = try await runner.codex.run(prompt: prompt, library: library, model: codexModel, seconds: 900)
             } else {
-                provider = "LM Studio · \(lmStudioModel)"; status = "\(lmStudioModel) is reading the saved notes locally…"
+                provider = "LM Studio · \(lmStudioModel)"; status = t("%@ is reading the saved notes locally…", lmStudioModel)
                 answer = try await runner.lmStudio.run(prompt: prompt, host: lmStudioHost, model: lmStudioModel)
             }
             history.append(ChatMessage(role: "assistant", text: answer.text, provider: provider)); try library.saveMessages(history, for: paper.id)
@@ -371,7 +435,7 @@ import UniformTypeIdentifiers
         } catch { self.error = ErrorReport.from(error); status = "Could not finish the answer. Your question is saved." }
     }
     func exportIssue() {
-        guard let digest = selectedIssue else { return }
+        guard let digest = readingIssue else { return }
         let panel = NSSavePanel(); panel.nameFieldStringValue = "Paperase-\(digest.date).md"; panel.allowedContentTypes = [.plainText]
         if panel.runModal() == .OK, let u = panel.url {
             do { try digest.markdown.write(to: u, atomically: true, encoding: .utf8) } catch { self.error = ErrorReport.from(error) }
@@ -392,7 +456,7 @@ import UniformTypeIdentifiers
             search = ""
             filterByInterests = false
             select(newest.id, markAsRead: false)
-            status = imported.count == 1 ? "Imported one digest." : "Imported \(imported.count) digests."
+            status = imported.count == 1 ? "Imported one digest." : t("Imported %d digests.", imported.count)
         } catch { self.error = ErrorReport.from(error) }
     }
     func testConnection() async {
@@ -402,7 +466,7 @@ import UniformTypeIdentifiers
         do {
             if followUpEngine == .codex { _ = try await runner.codex.run(prompt: "Reply with exactly: Connected. Do not use tools.", library: library, model: codexModel, seconds: 120) }
             else { _ = try await runner.lmStudio.run(prompt: "Reply with exactly: Connected", host: lmStudioHost, model: lmStudioModel) }
-            status = "\(followUpEngine.rawValue) connection verified."
+            status = t("%@ connection verified.", followUpEngine.rawValue)
         } catch { self.error = ErrorReport.from(error) }
     }
     func refreshModels() async {
@@ -414,7 +478,7 @@ import UniformTypeIdentifiers
             localModels = models
             if !models.contains(lmStudioModel) { lmStudioModel = models.first ?? "" }
             savePreferences()
-            status = models.isEmpty ? "No chat models found. Download a model in LM Studio." : "Found \(models.count) LM Studio chat model(s)."
+            status = models.isEmpty ? "No chat models found. Download a model in LM Studio." : t("Found %d LM Studio chat model(s).", models.count)
             if self.error?.code == "BD-LM-001" { self.error = nil }
         } catch {
             guard address == lmStudioHost else { return }
@@ -423,7 +487,7 @@ import UniformTypeIdentifiers
         }
     }
     func chooseCodex() {
-        let panel = NSOpenPanel(); panel.message = "Choose the Codex executable"; panel.showsHiddenFiles = true
+        let panel = NSOpenPanel(); panel.message = t("Choose the Codex executable"); panel.showsHiddenFiles = true
         if panel.runModal() == .OK, let u = panel.url, FileManager.default.isExecutableFile(atPath: u.path) { UserDefaults.standard.set(u.path, forKey: "codexPath"); objectWillChange.send() }
     }
 }

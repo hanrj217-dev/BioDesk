@@ -179,6 +179,39 @@ import AppKit
         }
         let usefulTerms = GuidedReadingCard.keyTerms(for: ["A degenerate control readout. 研究染色质结构。 An experiment."], from: candidateTerms)
         check(usefulTerms.map(\.term) == ["control", "readout", "染色质"], "The guide shows up to three matching glossary terms")
+        check(SummaryLanguage.chinese.ui("Paperase settings") == "Paperase 设置" &&
+              SummaryLanguage.spanish.ui("Local server address") == "Dirección del servidor local" &&
+              SummaryLanguage.spanish.ui("%d issues", 3) == "3 ediciones" &&
+              SummaryLanguage.english.ui("Language") == "Language",
+              "App language loads Simplified Chinese and Spanish settings strings and plural counts")
+        var translation = DigestTranslation(issue)
+        translation.language = .spanish
+        translation.title = "Resumen de prueba"
+        translation.papers[0].sections[0].body = "Contexto del ejemplo."
+        let originalIDs = issue.papers.map(\.id)
+        let translated = try lib.saveTranslation(translation, for: issue, language: .spanish)
+        let cached = try lib.translation(for: issue, language: .spanish)
+        let originalAfterTranslation = try Data(contentsOf: archiveFile)
+        check(translated.papers.map(\.id) == originalIDs && translated.papers.map(\.url) == issue.papers.map(\.url) &&
+              cached == translated && translated.title == "Resumen de prueba" && originalArchive == originalAfterTranslation,
+              "Translation caches separately and keeps archive bytes, paper identities, and sources")
+        var changedSource = issue
+        changedSource.selectionNote += " Revised coverage."
+        let expiredCache = try lib.translation(for: changedSource, language: .spanish)
+        check(expiredCache == nil, "A cache is only reused for the source digest that was translated")
+        rejects("A translation cannot remove papers") {
+            var incomplete = translation
+            incomplete.papers.removeLast()
+            _ = try incomplete.applying(to: issue, language: .spanish)
+        }
+        rejects("A translation cannot add or distract from source links") {
+            var wrongLink = translation
+            wrongLink.papers[0].sections[0].body += " [Example](https://example.org/replacement)"
+            _ = try wrongLink.applying(to: issue, language: .spanish)
+        }
+        rejects("A translation in the wrong language is rejected") {
+            _ = try translation.applying(to: issue, language: .chinese)
+        }
         let storedTerm = JargonEntry(term: "Test cached term", explanation: "Definition already saved.")
         model.state.jargon[issue.papers[0].id] = [storedTerm]
         model.followUpEngine = .lmStudio
