@@ -20,7 +20,7 @@ done
 xcrun lipo -create "$stage/BioDesk-arm64" "$stage/BioDesk-x86_64" -output "$app/Contents/MacOS/BioDesk"
 xcrun lipo "$app/Contents/MacOS/BioDesk" -verify_arch arm64 x86_64
 cp "$project/Packaging/Info.plist" "$app/Contents/Info.plist"
-for resource in digest-instructions.txt digest-schema.json field-glossary.json; do
+for resource in digest-instructions.txt digest-schema.json digest-style-schema.json field-glossary.json; do
     cp "$project/Sources/BioDesk/Resources/$resource" "$resources/Resources/"
 done
 xcrun swiftc -sdk "$sdk" -module-cache-path "$stage/icon-cache" \

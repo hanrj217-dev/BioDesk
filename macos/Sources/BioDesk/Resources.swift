@@ -24,6 +24,7 @@ enum Resources {
     }
     static func digestPrompt(date: String, library: Library, issues: [Digest], interests: ResearchInterests = ResearchInterests(), language: SummaryLanguage = .english) throws -> String {
         let contract = try WorkflowStore(library: library, defaultURL: directory.appendingPathComponent("digest-instructions.txt")).load()
+        let style = try library.digestStyle().digestInstructions()
         let selectionScope = try researchSelection(interests)
         return """
         Generate the reader's daily biology paper digest for \(date), in local time zone \(TimeZone.current.identifier). Write all narrative text, section bodies, issue title and jargon explanations in \(language.promptName). Set the language field to \(language.rawValue). Keep the original bibliographic titles, field tags, names, DOI, URLs and canonical JSON heading values unchanged. Deliver to the local BioDesk reading app as JSON conforming to the provided schema. Output the JSON only.
@@ -43,6 +44,7 @@ enum Resources {
         <content_contract>
         \(contract)
         </content_contract>
+        \(style)
         Use the selected language and exact 12-section format above even if a saved workflow asks for another language or 13 sections.
         \(selectionScope)
         <previously_covered_papers>

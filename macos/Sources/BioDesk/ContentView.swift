@@ -46,10 +46,8 @@ struct ContentView: View {
             }
             Spacer()
             HStack {
-                Picker("Summary", selection: $model.summaryLanguage) {
-                    ForEach(SummaryLanguage.allCases) { language in Text(language.label).tag(language) }
-                }.labelsHidden().frame(width: 110).help("Language for the next digest").disabled(model.busy)
-                    .onChange(of: model.summaryLanguage) { _ in model.savePreferences() }
+                Button { model.importIssue() } label: { Label("Import digest", systemImage: "square.and.arrow.down") }
+                    .help("Import a BioDesk JSON digest")
                 Button { model.fontSize = max(13, model.fontSize - 1); model.savePreferences() } label: { Image(systemName: "textformat.size.smaller") }.help("Smaller text")
                 Button { model.fontSize = min(23, model.fontSize + 1); model.savePreferences() } label: { Image(systemName: "textformat.size.larger") }.help("Larger text")
                 Button { model.setReaderZoom(1) } label: { Text("\(Int((model.readerZoom * 100).rounded()))%") }.disabled(abs(model.readerZoom - 1) < 0.005).help("Reset reader zoom to 100%")
@@ -67,7 +65,6 @@ struct ContentView: View {
             Text("A home for your daily science.").font(.system(size: 28, design: .serif))
             Text("One paper in depth. Three worth a look.\nEvery issue and discussion, saved on your Mac.").multilineTextAlignment(.center).foregroundColor(.secondary)
             Button("Generate today’s issue") { Task { await model.generate() } }.buttonStyle(.borderedProminent)
-            Button("Import an existing digest") { model.importIssue() }.buttonStyle(.plain)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -81,10 +78,11 @@ struct SidebarView: View {
                 VStack(alignment: .leading, spacing: 3) { Text("BioDesk").font(.system(size: 25, weight: .semibold, design: .serif)); Text("THE DAILY RESEARCH READER").font(.system(size: 8, weight: .medium)).tracking(1.2).foregroundColor(.secondary) }
             }.padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 25)
             HStack { Image(systemName: "magnifyingglass").foregroundColor(.secondary); TextField("Search your library", text: $model.search).textFieldStyle(.plain) }.padding(10).background(Color.primary.opacity(0.045)).cornerRadius(7).padding(.horizontal, 16)
-            HStack(spacing: 5) {
-                ForEach(["All issues", "Unread", "Saved"], id: \.self) { name in
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
+                ForEach(["All issues", "Unread", "Saved", "Imported digest"], id: \.self) { name in
                     Button { model.filter = name } label: {
-                        Text(name).font(.system(size: 11, weight: model.filter == name ? .semibold : .regular)).padding(.horizontal, 10).padding(.vertical, 7)
+                        Text(name).font(.system(size: 11, weight: model.filter == name ? .semibold : .regular))
+                            .frame(maxWidth: .infinity).padding(.vertical, 7)
                             .background(model.filter == name ? leafGreen.opacity(0.12) : Color.clear).cornerRadius(6)
                     }.buttonStyle(.plain).foregroundColor(model.filter == name ? leafGreen : .secondary)
                 }
@@ -470,33 +468,25 @@ struct PreferencesView: View {
     @EnvironmentObject var model: AppModel
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var notice = ""
-    @State private var showRestoreConfirmation = false
-    @State private var showDiscardConfirmation = false
+    @State private var showStyle = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 HStack {
                     Text("BioDesk settings").font(.system(size: 27, design: .serif))
                     Spacer()
-                    Button("Done") {
-                        if model.workflowIsDirty { showDiscardConfirmation = true }
-                        else { model.savePreferences(); model.showSettings = false }
-                    }
+                    Button("Done") { model.savePreferences(); model.showSettings = false }
                 }
                 digestSettings
                 followUpSettings
                 displaySettings
             }.padding(28)
         }.frame(width: 680, height: 780)
-        .task { model.loadWorkflow(); await model.checkCodexConnection(); await model.refreshModels() }
-        .alert("Restore the default digest workflow?", isPresented: $showRestoreConfirmation) {
-            Button("Restore default", role: .destructive) { model.restoreWorkflow() }
-            Button("Cancel", role: .cancel) { }
-        } message: { Text("This replaces your saved local workflow for future digests. Existing issues remain unchanged.") }
-        .alert("Discard unsaved workflow edits?", isPresented: $showDiscardConfirmation) {
-            Button("Discard", role: .destructive) { model.loadWorkflow(); model.savePreferences(); model.showSettings = false }
-            Button("Keep editing", role: .cancel) { }
-        } message: { Text("The saved workflow will stay as it was before you opened Settings.") }
+        .task {
+            await model.checkCodexConnection()
+            if model.followUpEngine == .lmStudio { await model.refreshModels() }
+        }
+        .sheet(isPresented: $showStyle) { DigestStyleConversationView().environmentObject(model) }
     }
     private var digestSettings: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -510,6 +500,13 @@ struct PreferencesView: View {
                 if model.checkingCodex { ProgressView().controlSize(.small) }
             }.disabled(model.checkingCodex || model.busy)
             Text("Sign in with your own Codex account. BioDesk uses this connection for every daily issue; it never reads or stores your login credentials.").font(.callout).foregroundColor(.secondary)
+            HStack {
+                Picker("Summary language", selection: $model.summaryLanguage) {
+                    ForEach(SummaryLanguage.allCases) { language in Text(language.label).tag(language) }
+                }.onChange(of: model.summaryLanguage) { _ in model.savePreferences() }.disabled(model.busy)
+                Spacer()
+                Button("Change to my style") { showStyle = true }
+            }
             ResearchInterestsControls()
                 .padding(14).background(leafGreen.opacity(0.055)).cornerRadius(8)
             VStack(alignment: .leading, spacing: 10) {
@@ -531,21 +528,11 @@ struct PreferencesView: View {
                 }.disabled(!model.automatic)
                 Text("When BioDesk stays open in the menu bar, it catches up after your Mac wakes. Closing the window leaves it running.").font(.callout).foregroundColor(.secondary)
             }
-            Toggle("Open BioDesk at login", isOn: $login).onChange(of: login) { enabled in
-                do { if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
-                catch { notice = "Could not change login startup. Add BioDesk in System Settings → General → Login Items." }
-            }
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Summary format and research workflow").font(.system(size: 14, weight: .semibold)).padding(.top, 5)
-                Text("Edit the instructions used in each new Codex digest. They are saved in your BioDesk library, separate from global Codex settings.").font(.callout).foregroundColor(.secondary)
-                TextEditor(text: $model.workflowDraft).font(.system(size: 12, design: .monospaced)).frame(height: 230).padding(7).background(Color.primary.opacity(0.045)).cornerRadius(7)
-                HStack {
-                    Button("Save workflow") { model.saveWorkflow() }.buttonStyle(.borderedProminent).disabled(!model.workflowIsDirty || model.workflowDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button("Cancel edits") { model.loadWorkflow() }.disabled(!model.workflowIsDirty)
-                    Spacer()
-                    Button("Restore default…") { showRestoreConfirmation = true }
+            Group {
+                Toggle("Open BioDesk at login", isOn: $login).onChange(of: login) { enabled in
+                    do { if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
+                    catch { notice = "Could not change login startup. Add BioDesk in System Settings → General → Login Items." }
                 }
-                if !model.workflowNotice.isEmpty { Text(model.workflowNotice).font(.caption).foregroundColor(.secondary) }
                 DisclosureGroup("Advanced Codex options") {
                     VStack(alignment: .leading, spacing: 10) {
                         TextField("Codex model (blank = account default)", text: $model.codexModel).onChange(of: model.codexModel) { _ in model.savePreferences() }
@@ -601,7 +588,6 @@ struct PreferencesView: View {
             Text("Pinch with two fingers over the paper to zoom only the reading pane.").font(.caption).foregroundColor(.secondary)
             HStack {
                 Button("Open library folder") { if let u = model.library?.root { NSWorkspace.shared.open(u) } }
-                Button("Import digest…") { model.importIssue() }
                 Spacer()
                 Text("BioDesk " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")).font(.caption).foregroundColor(.secondary)
             }

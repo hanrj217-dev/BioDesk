@@ -7,6 +7,7 @@ mkdir -p "$BUILD_DIR/cache"
 mkdir -p "$BUILD_DIR/Resources"
 cp "$PROJECT_DIR/Sources/BioDesk/Resources/digest-instructions.txt" "$BUILD_DIR/Resources/digest-instructions.txt"
 cp "$PROJECT_DIR/Sources/BioDesk/Resources/digest-schema.json" "$BUILD_DIR/Resources/digest-schema.json"
+cp "$PROJECT_DIR/Sources/BioDesk/Resources/digest-style-schema.json" "$BUILD_DIR/Resources/digest-style-schema.json"
 cp "$PROJECT_DIR/Sources/BioDesk/Resources/field-glossary.json" "$BUILD_DIR/Resources/field-glossary.json"
 source_files=()
 for source in "$PROJECT_DIR"/Sources/BioDesk/*.swift; do

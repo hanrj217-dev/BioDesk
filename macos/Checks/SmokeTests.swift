@@ -283,23 +283,34 @@ import AppKit
         let focusedRepair = try Resources.digestRepairPrompt(date: "2026-10-20", library: lib, issues: loaded, failedDigest: malformedGeneratedIssue, failure: formatFailure, interests: interests)
         check(focusedRecovery.contains("<research_interests>") && focusedRecovery.contains("cell-free expression") && focusedRepair.contains("<research_interests>") && focusedRepair.contains("Preserve the verified paper choices"), "Alternative search and format repair retain the same research preferences")
         check(ErrorReport.classify("No fully verified main paper was found for your research interests.").code == "BD-INT-001", "Research-interest search exhaustion has a dedicated error workflow")
-        model.workflowDraft = "SAVED VIA SETTINGS: focus on evidence"
-        model.saveWorkflow()
-        let reloadedWorkflow = try workflowStore.load()
-        check(!model.workflowIsDirty && reloadedWorkflow == model.workflowDraft, "Workflow saves atomically and reloads")
-        let savedWorkflowPrompt = try Resources.digestPrompt(date: "2026-09-12", library: lib, issues: loaded)
-        check(savedWorkflowPrompt.contains("SAVED VIA SETTINGS"), "Settings workflow save updates subsequent fresh runs")
-        model.workflowDraft = "UNSAVED EDIT"
-        check(model.workflowIsDirty, "Unsaved workflow edit is detectable")
-        model.loadWorkflow()
-        check(model.workflowDraft == "SAVED VIA SETTINGS: focus on evidence", "Cancel workflow edit keeps saved instructions")
-        model.workflowDraft = "  "
-        model.saveWorkflow()
-        let retained = try String(contentsOf: root.appendingPathComponent("digest-workflow.md"))
-        check(retained.contains("SAVED VIA SETTINGS"), "Empty workflow cannot overwrite saved instructions")
-        model.restoreWorkflow()
-        let restoredWorkflow = try workflowStore.load()
-        check(model.workflowDraft == defaultWorkflow && restoredWorkflow == defaultWorkflow, "Restore default replaces saved workflow")
+        var style = DigestStyle()
+        let suggestion = try DigestStyle.Suggestion.decode(#"{"reply":"I will tighten the prose.","instructions":"Keep explanations under four sentences per paragraph."}"#)
+        style.record(advice: "Keep paragraphs short.", suggestion: suggestion)
+        try lib.saveDigestStyle(style)
+        model.loadDigestStyle()
+        check(model.digestStyle == style, "The style conversation and proposal survive reopening")
+        let pendingPrompt = try Resources.digestPrompt(date: "2026-09-12", library: lib, issues: loaded)
+        check(!pendingPrompt.contains(suggestion.instructions), "An unapplied proposal stays out of the digest prompt")
+        let editingPrompt = try style.conversationPrompt(workflow: workflowStore.load(), advice: "Keep the citations on separate lines.")
+        check(editingPrompt.contains("CUSTOM WORKFLOW TEST") && editingPrompt.contains("Keep paragraphs short.") && editingPrompt.contains(suggestion.instructions), "Style editing uses the current workflow and conversation")
+        model.applyDigestStyle()
+        let appliedPrompt = try Resources.digestPrompt(date: "2026-09-12", library: lib, issues: loaded)
+        check(appliedPrompt.contains(suggestion.instructions) && appliedPrompt.contains("CUSTOM WORKFLOW TEST") &&
+              appliedPrompt.contains("FULL-TEXT GATE") && appliedPrompt.contains("at least 650 words"), "The applied style augments the workflow without relaxing its research checks")
+        model.resetDigestStyle()
+        let afterReset = try Resources.digestPrompt(date: "2026-09-12", library: lib, issues: loaded)
+        check(!afterReset.contains(suggestion.instructions) && afterReset.contains("CUSTOM WORKFLOW TEST"), "Reset clears the conversation while preserving the existing workflow")
+        let styleArgs = CodexRunner.arguments(output: URL(fileURLWithPath: "/tmp/style"), schema: URL(fileURLWithPath: "/tmp/style-schema"), model: "", webSearch: false)
+        check(styleArgs.contains("web_search=\"disabled\"") && !styleArgs.contains("--search") && styleArgs.contains("--output-schema"), "Style requests use structured output with web search disabled")
+        let testImportLibrary = try Library(root: root.appendingPathComponent("import-test"))
+        let imported = try testImportLibrary.importDigest(from: lib.encoder.encode(structuredIssue))
+        let reloadedImport = try testImportLibrary.load().first
+        check(imported.isImported && reloadedImport?.isImported == true && !structuredIssue.isImported, "A local JSON import persists its origin")
+        model.issues = [issue, imported]
+        model.filter = "Imported digest"
+        check(model.visibleIssues.map(\.id) == [imported.id], "Imported digest shows only imported issues")
+        model.issues = loaded
+        model.filter = "All issues"
         check(CodexConnection.arguments(login: true) == ["login"] && CodexConnection.arguments(login: false) == ["login", "status"], "Connection actions invoke Codex directly without shell or credential paths")
         check(CodexConnection.summary(exitStatus: 0) == "Connected to Codex" && CodexConnection.summary(exitStatus: 1) == "Not connected — choose Connect Codex", "Connection status is explicit and never exposes command output")
         let connection = CodexConnection()

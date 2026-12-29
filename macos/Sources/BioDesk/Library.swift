@@ -47,6 +47,19 @@ final class Library {
     func saveResearchInterests(_ interests: ResearchInterests) throws {
         try save(interests, to: root.appendingPathComponent("research-interests.json"))
     }
+    func digestStyle() throws -> DigestStyle {
+        let url = root.appendingPathComponent("digest-style.json")
+        return fm.fileExists(atPath: url.path) ? try decoder.decode(DigestStyle.self, from: Data(contentsOf: url)) : DigestStyle()
+    }
+    func saveDigestStyle(_ style: DigestStyle) throws {
+        try save(style, to: root.appendingPathComponent("digest-style.json"))
+    }
+    func importDigest(from data: Data) throws -> Digest {
+        var digest = try decoder.decode(Digest.self, from: data)
+        digest.imported = true
+        try add(digest)
+        return digest
+    }
     func historical() throws -> [CoveredPaper] {
         let u = root.appendingPathComponent("historical-papers.json")
         return fm.fileExists(atPath: u.path) ? try decoder.decode([CoveredPaper].self, from: Data(contentsOf: u)) : []

@@ -23,38 +23,69 @@ import UniformTypeIdentifiers
     @Published var showSettings = false
     @Published private(set) var readerZoom: Double = 1
     func setReaderZoom(_ value: Double) { readerZoom = ReaderZoom.clamped(value) }
-    @Published var workflowDraft = ""
-    @Published var workflowNotice = ""
+    @Published private(set) var digestStyle = DigestStyle()
+    @Published private(set) var styleMessage = ""
+    @Published private(set) var proposingStyle = false
     @Published var codexConnectionStatus = "Checking Codex connection…"
     @Published var checkingCodex = false
     private var connection = CodexConnection()
-    var workflowIsDirty: Bool {
-        guard let store = workflowStore, let saved = try? store.load() else { return false }
-        return workflowDraft != saved
-    }
-    private var workflowStore: WorkflowStore? {
-        library.map { WorkflowStore(library: $0, defaultURL: Resources.directory.appendingPathComponent("digest-instructions.txt")) }
-    }
-    func loadWorkflow() {
-        guard let store = workflowStore else { return }
+    func loadDigestStyle() {
+        guard !proposingStyle, let library else { return }
         do {
-            workflowDraft = try store.load()
-            workflowNotice = ""
-        } catch { workflowNotice = ErrorReport.from(error).summary }
+            digestStyle = try library.digestStyle()
+            styleMessage = ""
+        } catch { styleMessage = ErrorReport.from(error).summary }
     }
-    func saveWorkflow() {
-        guard let store = workflowStore else { return }
+
+    func proposeDigestStyle(_ advice: String) async -> Bool {
+        guard !busy, !checkingCodex, let library else { return false }
+        let text = advice.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.count <= DigestStyle.textLimit else { return false }
+        guard CodexRunner.executable() != nil else {
+            styleMessage = "Connect Codex in Settings before sending a style request."
+            return false
+        }
+        busy = true
+        proposingStyle = true
+        styleMessage = ""
+        defer { proposingStyle = false; busy = false }
         do {
-            try store.save(workflowDraft)
-            workflowNotice = "Saved locally. Every new daily run receives this workflow."
-        } catch { workflowNotice = ErrorReport.from(error).summary }
+            var style = try library.digestStyle()
+            let store = WorkflowStore(library: library, defaultURL: Resources.directory.appendingPathComponent("digest-instructions.txt"))
+            let prompt = try style.conversationPrompt(workflow: store.load(), advice: text)
+            let schema = try Resources.materialized("digest-style-schema.json", library: library)
+            let answer = try await runner.codex.run(prompt: prompt, library: library, model: codexModel, schema: schema, seconds: 120, webSearch: false)
+            let suggestion = try DigestStyle.Suggestion.decode(answer.text)
+            style.record(advice: text, suggestion: suggestion)
+            try library.saveDigestStyle(style)
+            digestStyle = style
+            return true
+        } catch {
+            styleMessage = ErrorReport.from(error).summary
+            return false
+        }
     }
-    func restoreWorkflow() {
-        guard let store = workflowStore else { return }
+
+    func applyDigestStyle() {
+        guard !busy, let library else { return }
         do {
-            workflowDraft = try store.restoreDefault()
-            workflowNotice = "Default workflow restored and saved locally."
-        } catch { workflowNotice = ErrorReport.from(error).summary }
+            var style = try library.digestStyle()
+            guard style.pending != nil else { return }
+            style.apply()
+            try library.saveDigestStyle(style)
+            digestStyle = style
+            styleMessage = "Style applied to future digests."
+        } catch { styleMessage = ErrorReport.from(error).summary }
+    }
+
+    func resetDigestStyle() {
+        guard !busy, let library else { return }
+        do {
+            let fresh = DigestStyle()
+            try library.saveDigestStyle(fresh)
+            digestStyle = fresh
+            styleMessage = "Style conversation reset."
+        } catch { styleMessage = ErrorReport.from(error).summary }
     }
     func checkCodexConnection(login: Bool = false, readyCheck: Bool = false) async {
         guard !checkingCodex else { return }
@@ -102,6 +133,7 @@ import UniformTypeIdentifiers
             (search.isEmpty || d.markdown.localizedCaseInsensitiveContains(search) || d.papers.contains(where: { $0.field.localizedCaseInsensitiveContains(search) })) &&
             (filter != "Saved" || state.bookmarked.contains(d.id)) &&
             (filter != "Unread" || !state.read.contains(d.id)) &&
+            (filter != "Imported digest" || d.isImported) &&
             (!filterByInterests || researchInterests.matches(d))
         }
     }
@@ -113,7 +145,6 @@ import UniformTypeIdentifiers
             let lib = try Library(root: root); library = lib
             state = try lib.readState()
             try refresh()
-            loadWorkflow()
             researchInterests = try lib.researchInterests()
         } catch { self.error = ErrorReport.from(error) }
         // A fresh internal-test installation must not consume a daily attempt before
@@ -329,10 +360,20 @@ import UniformTypeIdentifiers
     func importIssue() {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.json]; panel.allowsMultipleSelection = true
         guard panel.runModal() == .OK, let library = library else { return }
+        var imported: [Digest] = []
+        for url in panel.urls {
+            do { imported.append(try library.importDigest(from: Data(contentsOf: url))) }
+            catch { self.error = ErrorReport.from(error) }
+        }
+        guard let newest = imported.max(by: { $0.date < $1.date }) else { return }
         do {
-            for u in panel.urls { let d = try library.decoder.decode(Digest.self, from: Data(contentsOf: u)); try library.add(d) }
-            try refresh(); status = "Imported into your library."
-        } catch { self.error = ErrorReport.from(error); try? refresh() }
+            try refresh()
+            filter = "Imported digest"
+            search = ""
+            filterByInterests = false
+            select(newest.id, markAsRead: false)
+            status = imported.count == 1 ? "Imported one digest." : "Imported \(imported.count) digests."
+        } catch { self.error = ErrorReport.from(error) }
     }
     func testConnection() async {
         guard !busy, let library = library else { return }

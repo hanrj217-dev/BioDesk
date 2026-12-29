@@ -18,6 +18,17 @@ test('a focused digest can contain fewer notable papers with a coverage note',()
  assert.equal(core.validateDigest(focused,focused.date),focused);
  assert.throws(()=>core.validateDigest({...focused,selectionNote:''},focused.date),/coverage note/);
 });
+test('JSON import stores its origin without changing the source object',()=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'biodesk-import-'));
+ try {
+  const library=new core.Library(root),original=issue();
+  library.importDigest(original);
+  assert.equal(new core.Library(root).load()[0].imported,true);
+  assert.equal(original.imported,undefined);
+  assert.throws(()=>library.importDigest(original),/already exists/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
 test('schedule catches up only current local day after 9am and never repeats attempted day',()=>{const now=new Date(2026,8,12,9,1);assert.equal(core.dueDay(now,[],null),'2026-09-12');assert.equal(core.dueDay(new Date(2026,8,12,8,59),[],null),null);assert.equal(core.dueDay(now,[],'2026-09-12'),null);assert.equal(core.dueDay(now,['2026-09-12'],null),null);});
 test('library atomically saves unique issues, automatic read and per-paper chats, preserves corrupt files',()=>{const fs=require('node:fs'),os=require('node:os'),path=require('node:path');const root=fs.mkdtempSync(path.join(os.tmpdir(),'biodesk-test-'));const lib=new core.Library(root);lib.add(issue());assert.throws(()=>lib.add(issue()),/already exists/);lib.markRead(issue().date,true);assert.deepEqual(new core.Library(root).reader.read,[issue().date]);lib.chat(core.paperID(paper(1)),[{role:'user',text:'Why?'}]);assert.equal(lib.chat(core.paperID(paper(1)))[0].text,'Why?');fs.writeFileSync(path.join(root,'issues','broken.json'),'{');assert.throws(()=>lib.load(),/preserved/);assert.equal(fs.readFileSync(path.join(root,'issues','broken.json'),'utf8'),'{');fs.rmSync(root,{recursive:true});});
 test('bundled Codex resources are materialized outside app.asar for external executables',()=>{const fs=require('node:fs'),os=require('node:os'),path=require('node:path');const root=fs.mkdtempSync(path.join(os.tmpdir(),'biodesk-resource-'));const target=core.materializeResource(root,'digest-schema.json','{"schemaVersion":1}');assert.equal(target,path.join(root,'resources','digest-schema.json'));assert.equal(fs.readFileSync(target,'utf8'),'{"schemaVersion":1}');assert.throws(()=>core.materializeResource(root,'../bad.json','x'),/Invalid resource/);fs.rmSync(root,{recursive:true});});

@@ -6,6 +6,7 @@ const {Library,atomic,readJSON,materializeResource,dayKey,dueDay,paperID,safeURL
 const {Runner,findCodex,codexArgs,validateEvents}=require('./engines');
 const interests=require('./interests'),reading=require('./reading');
 const fieldGlossary=require('./field-glossary');
+const digestStyle=require('./digest-style');
 const {digestPrompt,recoveryPrompt,repairPrompt,depthFailure,restoreHeadingNumbers}=require('./digest');
 
 let win,tray,library,issues=[],settings,runner,timer,busy=false,status='',error=null,authenticated=false,quitting=false;
@@ -15,14 +16,19 @@ const settingsFile=()=>path.join(root(),'settings.json');
 const workflowFile=()=>path.join(root(),'digest-workflow.md');
 const defaultWorkflow=()=>fs.readFileSync(path.join(__dirname,'resources','digest-instructions.txt'),'utf8');
 const workflow=()=>fs.existsSync(workflowFile())?fs.readFileSync(workflowFile(),'utf8'):defaultWorkflow();
+const digestStyleFile=()=>path.join(root(),'digest-style.json');
+const loadDigestStyle=()=>readJSON(digestStyleFile(),digestStyle.empty());
 function bundledFile(name){
- return materializeResource(root(),name,fs.readFileSync(path.join(__dirname,'resources',name)));
+ const packaged=path.join(__dirname,'resources',name);
+ const resource=name==='digest-style-schema.json'&&!fs.existsSync(packaged)
+  ?path.join(__dirname,'..','macos','Sources','BioDesk','Resources',name):packaged;
+ return materializeResource(root(),name,fs.readFileSync(resource));
 }
 function saveSettings(){atomic(settingsFile(),settings);}
 function publicSettings(){
  let codexAvailable=false;
  try{codexAvailable=!!findCodex(settings.codexPath);}catch{/* A moved executable can be replaced in Settings. */}
- return {...settings,codexAvailable,connected:authenticated,workflow:workflow()};
+ return {...settings,codexAvailable,connected:authenticated};
 }
 function refreshIssues(){issues=library.load();return issues;}
 function publicIssues(){
@@ -45,7 +51,7 @@ function classifyError(value){
  if(text.includes('lm studio')||text.includes('local model')||text.includes('loopback'))return make('BD-LM-001','LM Studio needs attention',['Start the local server in LM Studio Developer.','Use http://127.0.0.1:1234 or your local server port. Keep LM Link disabled for on-device inference.','Refresh models and select a downloaded chat model, then test the connection.']);
  if(text.includes('no fully verified main paper was found for your research interests'))return make('BD-INT-001','No verified paper matched your interests',['Adjust narrow topics or add a broader field in Research interests.','Try again when more full-text research is available.','See the coverage note in the runs folder.']);
  if(text.includes('full-text verification was unavailable'))return make('BD-SRC-001','No fully verified main paper was available',['Try again later when more full-text research is available.','See the coverage note in the runs folder.']);
- if(text.includes('digest')||text.includes('paper')||text.includes('json')||text.includes('schema')||text.includes('issue')||text.includes('date'))return make('BD-DIG-001','Digest format was rejected',['Do not import or save the rejected issue manually.','Restore the default workflow if you recently edited the summary format.','Generate again; BioDesk keeps the rejected response in runs when available.']);
+ if(text.includes('digest')||text.includes('paper')||text.includes('json')||text.includes('schema')||text.includes('issue')||text.includes('date'))return make('BD-DIG-001','Digest format was rejected',['Do not import or save the rejected issue manually.','If you recently applied a style, reset it in Settings → Change to my style and try again.','Generate again; BioDesk keeps the rejected response in runs when available.']);
  if(text.includes('library')||text.includes('preserved')||text.includes('could not read')||text.includes('could not save')||text.includes('permission'))return make('BD-LIB-001','Library file problem',['Open the BioDesk library folder from Settings.','Back up the library before changing files.','Move aside only the named broken file, then reopen BioDesk.']);
  if(text.includes('invalid')||text.includes('not allowed')||text.includes('blocked')||text.includes('only public')||text.includes('unsafe'))return make('BD-SEC-001','Safety check blocked the action',['Use only the allowed local address, executable, file, or HTTP(S) link.','Check the setting or imported file for typos.','Retry after replacing the unsafe value.']);
  return make('BD-UNK-000','Unexpected BioDesk problem',['Retry the action once.','Restart BioDesk if the same screen remains stuck.','Share this code and message with the tester notes so the failing path can be fixed.']);
@@ -77,7 +83,7 @@ async function generate(date=dayKey()){
  setStatus(interests.active(scope)?'Codex is researching papers for your interests…':'Codex is researching today’s papers…');
  try{
   const options={exe:codex(),schema:bundledFile('digest-schema.json'),model:settings.codexModel};
-  const prompt=digestPrompt({date,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,workflow:workflow(),ledger:ledger(),interests:scope,language});
+  const prompt=digestPrompt({date,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,workflow:workflow(),ledger:ledger(),interests:scope,language,style:loadDigestStyle().applied});
   let issue=await runDigest(prompt,options);
   if(Array.isArray(issue?.papers)&&issue.papers.length===0){
    setStatus('Looking for a fully verified alternative paper…');
@@ -124,6 +130,27 @@ async function explainJargon(id,selection){
   const explanation=String(answer||'').trim();if(!explanation||explanation.length>2000)throw Error('The jargon explanation was empty or too long.');
   const entry={term:selected,explanation};library.saveJargon(id,entry);setStatus('Jargon saved to this paper.');return entry;
  }catch(e){setStatus('Jargon explanation failed.',e.message);throw e;}finally{busy=false;emit();}
+}
+async function proposeDigestStyle(advice){
+ if(busy||runner.current)throw Error('Another request is running.');
+ const text=requireType(advice,'string','style advice').trim();
+ if(!text||text.length>digestStyle.textLimit)throw Error('Enter style advice of up to 3,000 characters.');
+ const exe=codex(),style=loadDigestStyle(),prompt=digestStyle.conversationPrompt(workflow(),style,text);
+ const directory=runDir(),output=path.join(directory,'style.json');
+ const schema=bundledFile('digest-style-schema.json');
+ busy=true;setStatus('Preparing a style suggestion…');
+ try{
+  const args=codexArgs({output,schema,model:settings.codexModel,webSearch:false});
+  const result=await runner.process(exe,args,{input:prompt,cwd:directory,timeout:120000,log:path.join(directory,'events.jsonl')});
+  if(result.stderr)fs.writeFileSync(path.join(directory,'stderr.txt'),result.stderr,'utf8');
+  if(result.code!==0)throw Error('Codex exited with code '+result.code+'.');
+  validateEvents(result.stdout,false);
+  if(!fs.existsSync(output)||fs.statSync(output).size>25000)throw Error('Codex did not return a usable style suggestion.');
+  const next=digestStyle.record(style,text,JSON.parse(fs.readFileSync(output,'utf8')));
+  atomic(digestStyleFile(),next);
+  setStatus('Style suggestion ready.');
+  return next;
+ }finally{busy=false;emit();}
 }
 async function checkSchedule(){if(!settings.automatic||busy||runner.current)return;const day=dueDay(new Date(),issues.map(d=>d.date),settings.attempt);if(!day)return;try{const r=await runner.process(codex(),['login','status'],{cwd:root(),timeout:30000});authenticated=r.code===0;if(!authenticated)throw Error('Connect your Codex account in Settings to start the daily digest.');settings.attempt=day;saveSettings();await generate(day);}catch(e){setStatus('Daily digest needs attention.',e.message);}}
 function requireType(value,type,name){if(typeof value!==type)throw Error('Invalid '+name+'.');return value;}
@@ -172,9 +199,17 @@ function register(){
   validateEvents(r.stdout,false);
   return fs.readFileSync(out,'utf8');
  });
- bind('saveWorkflow',text=>{requireType(text,'string','workflow');if(!text.trim()||text.length>150000)throw Error('Workflow must contain instructions and be under 150,000 characters.');fs.writeFileSync(workflowFile()+'.tmp',text,'utf8');fs.renameSync(workflowFile()+'.tmp',workflowFile());emit();return workflow();});
- bind('restoreWorkflow',()=>{if(fs.existsSync(workflowFile()))fs.unlinkSync(workflowFile());emit();return workflow();});
- bind('importIssue',async()=>{const x=await dialog.showOpenDialog(win,{title:'Import BioDesk issue',properties:['openFile'],filters:[{name:'JSON issue',extensions:['json']}]});if(x.canceled)return null;const raw=fs.readFileSync(x.filePaths[0],'utf8');if(raw.length>2_000_000)throw Error('File is too large.');const issue=JSON.parse(raw);library.add(issue);refreshIssues();emit();return issue.date;});
+ bind('digestStyle',loadDigestStyle);
+ bind('proposeDigestStyle',proposeDigestStyle);
+ bind('applyDigestStyle',()=>{
+  if(busy||runner.current)throw Error('Another request is running.');
+  const next=digestStyle.apply(loadDigestStyle());atomic(digestStyleFile(),next);return next;
+ });
+ bind('resetDigestStyle',()=>{
+  if(busy||runner.current)throw Error('Another request is running.');
+  const next=digestStyle.empty();atomic(digestStyleFile(),next);return next;
+ });
+ bind('importIssue',async()=>{const x=await dialog.showOpenDialog(win,{title:'Import BioDesk digest',properties:['openFile'],filters:[{name:'JSON digest',extensions:['json']}]});if(x.canceled)return null;const raw=fs.readFileSync(x.filePaths[0],'utf8');if(raw.length>2_000_000)throw Error('File is too large.');const issue=library.importDigest(JSON.parse(raw));refreshIssues();emit();return issue.date;});
  bind('exportIssue',async date=>{const issue=issues.find(d=>d.date===date);if(!issue)throw Error('Issue not found.');const x=await dialog.showSaveDialog(win,{defaultPath:`BioDesk-${date}.json`,filters:[{name:'JSON issue',extensions:['json']}]});if(x.canceled)return false;fs.writeFileSync(x.filePath,JSON.stringify(issue,null,2),'utf8');return true;});
  bind('openLink',url=>{const safe=safeURL(requireType(url,'string','URL'));if(!safe)throw Error('Only public HTTP(S) links can be opened.');return shell.openExternal(safe);});
  bind('openLibrary',()=>shell.openPath(root()));

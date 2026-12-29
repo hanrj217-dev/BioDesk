@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "reply": { "type": "string" },
+    "instructions": { "type": "string" }
+  },
+  "required": ["reply", "instructions"],
+  "additionalProperties": false
+}

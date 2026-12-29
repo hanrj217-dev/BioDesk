@@ -136,6 +136,8 @@ struct Digest: Codable, Identifiable, Hashable {
     var papers: [Paper]
     var importedMarkdown: String?
     var language: SummaryLanguage? = nil
+    var imported: Bool? = nil
+    var isImported: Bool { imported == true || importedMarkdown != nil }
     var mainPaper: Paper? { papers.first { $0.role == "main" } ?? papers.first }
     var readerTitle: String { title }
     var readerStory: String {
@@ -303,7 +305,7 @@ struct ErrorReport: Identifiable, Equatable {
         if text.contains("digest") || text.contains("paper") || text.contains("schema") || text.contains("json") || text.contains("issue") || text.contains("date") {
             return ErrorReport(code: "BD-DIG-001", title: "Digest format was rejected", message: message, workflow: [
                 "Do not import or save the rejected issue manually.",
-                "Restore the default workflow if you recently edited the summary format.",
+                "If you recently applied a style, reset it in Settings → Change to my style and try again.",
                 "Generate again; BioDesk keeps the rejected response in runs when available."
             ])
         }

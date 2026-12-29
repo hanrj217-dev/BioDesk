@@ -13,6 +13,8 @@ BioDesk is a desktop research reader that turns recent biology literature into a
 - **Discover beyond your niche.** Three shorter paper highlights help you keep an eye on the wider world of biology.
 - **Ask a follow-up.** Continue the discussion with Codex, or connect LM Studio for local-model follow-ups.
 - **Look up field-specific terms.** Open the Field glossary in a paper, or select a term and choose Explain Jargon. Built-in definitions are available offline in English, Simplified Chinese, and Spanish.
+- **Make the digest yours.** Choose the summary language in Settings. Use **Change to my style** to tell Codex how you like to read, then review and apply its suggestion.
+- **Bring your own issues.** Import a BioDesk JSON digest from the reader toolbar and find it under **Imported digest** in the archive.
 - **Build a reading habit.** Schedule daily generation, save issues to your local library, highlight text, and filter past issues by your research interests.
 
 BioDesk is designed to help you decide which papers deserve your time. AI summaries can still contain errors, so check the original paper before relying on a claim.

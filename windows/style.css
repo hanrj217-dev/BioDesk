@@ -20,3 +20,13 @@
 #modelStatus { margin: 6px 0; }
 
 .language-choice{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}.language-choice select{width:auto;max-width:115px}.toolbar-actions{flex-wrap:wrap}.jargon-action{padding:8px 20px;text-align:right}.jargon-action[hidden]{display:none}.glossary{padding:16px;border:1px solid #c6d9cd;border-radius:12px;margin:14px 0}.glossary dt{font-weight:600;margin-top:10px}.glossary dd{margin:4px 0 10px;line-height:1.5}
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#styleDialog { width: min(640px, 92vw); }
+.style-body { display: flex; flex-direction: column; gap: 12px; max-height: calc(90vh - 100px); padding: 18px 24px; overflow: auto; }
+.style-body > p { margin: 0; }
+.style-scroll { min-height: 8em; max-height: 36vh; overflow: auto; padding: 12px; background: #f6f8f4; border-radius: 9px; }
+.style-proposal { padding: 12px; border: 1px solid #c6d9cd; border-radius: 9px; background: #eef6ef; }
+.style-proposal h3 { margin: 0 0 8px; }
+#activeStyleText, #styleProposalText { white-space: pre-wrap; overflow-wrap: anywhere; }
+#styleAdvice { display: block; width: 100%; margin-top: 6px; resize: vertical; }
+.style-actions { justify-content: space-between; }

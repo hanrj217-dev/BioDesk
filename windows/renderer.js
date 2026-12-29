@@ -1,6 +1,7 @@
 'use strict';
 const interests=window.bioDeskInterests,reading=window.bioDeskReading;
 let jargonSelection=null;
+let styleConversation=null,styleRequest=false;
 const $=id=>document.getElementById(id);
 let state=null,selectedDate=null,selectedPaper=null,filter='all',search='',messages=[],chatPaper=null,chatRequest=0,searchFrame=0,lastNotice='';
 function el(tag,cls='',text=''){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;}
@@ -22,7 +23,7 @@ function renderList(){
  let count=0;
  for(const d of state.issues){
   const read=state.reader.read.includes(d.date),saved=state.reader.bookmarked.includes(d.date);
-  if((filter==='unread'&&read)||(filter==='saved'&&!saved))continue;
+  if((filter==='unread'&&read)||(filter==='saved'&&!saved)||(filter==='imported'&&!d.imported&&d.importedMarkdown==null))continue;
   const text=[d.title,d.date,...d.papers.flatMap(p=>[p.title,p.field])].join(' ').toLowerCase();
   if(!text.includes(search))continue;
   const matches=onlyMatching?d.papers.filter(p=>interests.matchingLabels(p,scope).length).length:0;
@@ -108,7 +109,7 @@ async function loadChat(){const paper=selectedPaper,request=++chatRequest;if(!pa
 function renderChat(){const root=$('chatList'),follow=root.scrollHeight-root.scrollTop-root.clientHeight<36,fragment=document.createDocumentFragment();clear(root);if(!selectedPaper){root.append(el('p','muted','Choose a paper to ask a follow-up question.'));return;}if(!messages.length)fragment.append(el('p','muted','Ask about methods, evidence, or what remains uncertain.'));for(const m of messages){const x=el('div','message '+(m.role==='assistant'?'assistant':'user'));x.append(el('div','who',m.role==='assistant'?(m.provider||'BioDesk'):'You'));const bubble=el('div','bubble');markdown(bubble,m.text);x.append(bubble);fragment.append(x);}root.append(fragment);if(follow)root.scrollTop=root.scrollHeight;}
 function renderDiscussion({reloadChat=true}={}){const d=issue(),select=$('paperSelect'),fragment=document.createDocumentFragment();clear(select);for(const p of d?.papers||[]){const id=paperID(p),option=el('option','',p.title);option.value=id;fragment.append(option);}select.append(fragment);const available=[...select.options].map(x=>x.value);if(!available.includes(selectedPaper))selectedPaper=available[0]||null;select.value=selectedPaper||'';select.disabled=!selectedPaper;$('engineSelect').value=state.settings.followUp;$('engineHint').textContent=state.settings.followUp==='lmStudio'?(state.settings.lmStudioModel||'Choose an LM Studio model in Settings.'):'Codex can verify sources online.';syncControls();if(reloadChat&&chatPaper!==selectedPaper)loadChat();}
 function paperID(p){const text=p.doi?p.doi.toLowerCase().trim().replaceAll('https://doi.org/','').replaceAll('http://doi.org/','').replaceAll('doi:','').trim():p.url+p.title;/* Backend ID is SHA256; use the stable ID provided by main below. */return p._id||text;}
-function syncControls(){const d=issue();$('summaryLanguage').value=state.settings.summaryLanguage||'en';$('summaryLanguage').disabled=state.busy;$('explainJargon').disabled=state.busy;const noModel=state.settings.followUp==='lmStudio'&&!state.settings.lmStudioModel;$('generateButton').disabled=state.busy||state.issues.some(x=>x.date===state.today);$('cancelButton').hidden=!state.busy;$('sendButton').disabled=state.busy||!selectedPaper||noModel;$('question').disabled=state.busy||!selectedPaper;if(d){$('readButton').textContent=state.reader.read.includes(d.date)?'Mark unread':'Mark read';$('bookmarkButton').textContent=state.reader.bookmarked.includes(d.date)?'★ Saved':'☆ Save';}}
+function syncControls(){const d=issue();$('explainJargon').disabled=state.busy;const noModel=state.settings.followUp==='lmStudio'&&!state.settings.lmStudioModel;$('generateButton').disabled=state.busy||state.issues.some(x=>x.date===state.today);$('cancelButton').hidden=!state.busy;$('sendButton').disabled=state.busy||!selectedPaper||noModel;$('question').disabled=state.busy||!selectedPaper;syncStyleControls();if(d){$('readButton').textContent=state.reader.read.includes(d.date)?'Mark unread':'Mark read';$('bookmarkButton').textContent=state.reader.bookmarked.includes(d.date)?'★ Saved':'☆ Save';}}
 function issueKey(s){return s.issues.map(d=>`${d.date}:${d.title}:${d.papers.length}`).join('|');}
 function interestKey(s){return JSON.stringify(s.settings.researchInterests);}
 function listKey(s){return `${issueKey(s)}|${s.reader.read.join(',')}|${s.reader.bookmarked.join(',')}|${interestKey(s)}`;}
@@ -139,16 +140,63 @@ function showInterests(){
 function showSettings(){
  const s=state.settings;
  $('automatic').checked=s.automatic;
+ $('summaryLanguage').value=s.summaryLanguage||'en';
  $('settingEngine').value=s.followUp;
  $('lmStudioHost').value=s.lmStudioHost;
  setModels([],s.lmStudioModel);
  $('codexModel').value=s.codexModel;
- $('workflow').value=s.workflow;
  $('codexPath').textContent=s.codexPath||'Auto-discover Codex';
  $('codexStatus').textContent=s.connected?'Connected to Codex':s.codexAvailable?'Codex found · check login':'Codex executable not found';
  refreshEngineControls();
  $('settingsDialog').showModal();
  if(s.followUp==='lmStudio')refreshModels().catch(()=>{});
+}
+function setArchiveFilter(next){
+ filter=next;
+ for(const button of document.querySelectorAll('.filters button')){
+  const selected=button.dataset.filter===next;
+  button.classList.toggle('selected',selected);
+  button.setAttribute('aria-pressed',String(selected));
+ }
+ renderList();
+}
+
+function syncStyleControls(){
+ const unavailable=!styleConversation||styleRequest||state.busy;
+ $('styleAdvice').disabled=styleRequest;
+ $('sendStyle').disabled=unavailable||!$('styleAdvice').value.trim();
+ $('applyStyle').disabled=unavailable||!styleConversation?.pending;
+ $('resetStyle').disabled=unavailable||!(styleConversation?.applied||styleConversation?.pending||styleConversation?.turns.length);
+ $('cancelStyle').hidden=!styleRequest;
+}
+
+function renderStyleConversation(){
+ const style=styleConversation;
+ if(!style)return;
+ const conversation=$('styleTurns');
+ clear(conversation);
+ if(!style.turns.length)conversation.append(el('p','muted','Style suggestions will appear here.'));
+ for(const turn of style.turns){
+  for(const [sender,text,kind] of [['You',turn.advice,'user'],['Codex',turn.reply,'assistant']]){
+   const message=el('div','message '+kind);
+   message.append(el('div','who',sender),el('div','bubble',text));
+   conversation.append(message);
+  }
+ }
+ $('activeStyle').hidden=!style.applied;
+ $('activeStyleText').textContent=style.applied;
+ $('styleProposal').hidden=!style.pending;
+ $('styleProposalText').textContent=style.pending||'';
+ const scroll=conversation.parentElement;
+ scroll.scrollTop=scroll.scrollHeight;
+ syncStyleControls();
+}
+
+async function showStyle(){
+ $('styleStatus').textContent='';
+ $('styleDialog').showModal();
+ try{styleConversation=await call('digestStyle');renderStyleConversation();}
+ catch(error){$('styleStatus').textContent=error.report?.message||error.message;syncStyleControls();}
 }
 function refreshEngineControls(){
  const local=$('settingEngine').value==='lmStudio';
@@ -179,14 +227,13 @@ async function refreshModels(){
  }finally{button.disabled=false;}
 }
 async function saveSettings(){
- const patch={automatic:$('automatic').checked,followUp:$('settingEngine').value,
+ const patch={automatic:$('automatic').checked,summaryLanguage:$('summaryLanguage').value,followUp:$('settingEngine').value,
   lmStudioHost:$('lmStudioHost').value.trim(),lmStudioModel:$('lmStudioModel').value,codexModel:$('codexModel').value.trim()};
  const s=await call('saveSettings',patch);
  state.settings=s;renderDiscussion({reloadChat:false});return s;
 }
 document.addEventListener('DOMContentLoaded',async()=>{
  state=await call('snapshot');render();
- $('summaryLanguage').onchange=async e=>{try{state.settings=await call('saveSettings',{summaryLanguage:e.target.value});notify('Summary language saved for new digests.');}catch{}};
  document.addEventListener('selectionchange',()=>{const sel=window.getSelection();const anchor=sel?.anchorNode?.parentElement?.closest('.paper'),focus=sel?.focusNode?.parentElement?.closest('.paper');const word=reading.term(sel?.toString());jargonSelection=anchor&&anchor===focus&&word?{paper:anchor.dataset.paperId,term:word}:null;$('jargonAction').hidden=!jargonSelection;});
  $('explainJargon').onmousedown=e=>e.preventDefault();
  $('explainJargon').onclick=async()=>{const selection=jargonSelection;if(!selection)return;try{const result=await call('explainJargon',selection.paper,selection.term);notify(result.term+': '+result.explanation);window.getSelection()?.removeAllRanges();}catch{}};
@@ -210,17 +257,45 @@ document.addEventListener('DOMContentLoaded',async()=>{
  };
  $('closeError').onclick=()=>{$('errorPanel').hidden=true;};
  $('settingsButton').onclick=showSettings;$('onboardSettings').onclick=showSettings;$('closeSettings').onclick=()=>$('settingsDialog').close();$('saveSettings').onclick=async()=>{try{await saveSettings();$('settingsDialog').close();notify('Settings saved.');}catch{}};
- $('search').oninput=e=>{search=e.target.value.toLowerCase().trim();cancelAnimationFrame(searchFrame);searchFrame=requestAnimationFrame(renderList);};document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('selected',x===b));renderList();});
+ $('openStyle').onclick=showStyle;
+ $('closeStyle').onclick=()=>$('styleDialog').close();
+ $('styleAdvice').oninput=syncStyleControls;
+ $('cancelStyle').onclick=()=>call('cancel').catch(()=>{});
+ $('styleForm').onsubmit=async event=>{
+  event.preventDefault();
+  const advice=$('styleAdvice').value.trim();
+  if(!advice||styleRequest||state.busy)return;
+  styleRequest=true;
+  $('styleStatus').textContent='Preparing a style suggestion…';
+  syncStyleControls();
+  try{
+   styleConversation=await call('proposeDigestStyle',advice);
+   $('styleAdvice').value='';
+   $('styleStatus').textContent='';
+   renderStyleConversation();
+  }catch(error){$('styleStatus').textContent=error.report?.message||error.message;}
+  finally{styleRequest=false;syncStyleControls();}
+ };
+ $('applyStyle').onclick=async()=>{
+  try{styleConversation=await call('applyDigestStyle');renderStyleConversation();$('styleStatus').textContent='Style applied to future digests.';}
+  catch(error){$('styleStatus').textContent=error.report?.message||error.message;}
+ };
+ $('resetStyle').onclick=async()=>{
+  if(!confirm('Reset the conversation and clear its presentation preferences?'))return;
+  try{styleConversation=await call('resetDigestStyle');renderStyleConversation();$('styleStatus').textContent='Style conversation reset.';}
+  catch(error){$('styleStatus').textContent=error.report?.message||error.message;}
+ };
+ $('search').oninput=e=>{search=e.target.value.toLowerCase().trim();cancelAnimationFrame(searchFrame);searchFrame=requestAnimationFrame(renderList);};document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>setArchiveFilter(b.dataset.filter));
  $('readButton').onclick=async()=>{const d=issue();if(!d)return;try{state=await call('markRead',d.date,!state.reader.read.includes(d.date));render();}catch{}};$('bookmarkButton').onclick=async()=>{const d=issue();if(!d)return;try{state=await call('bookmark',d.date,!state.reader.bookmarked.includes(d.date));render();}catch{}};
  $('paperSelect').onchange=e=>{selectedPaper=e.target.value;loadChat();};$('engineSelect').onchange=async e=>{try{state.settings=await call('saveSettings',{followUp:e.target.value});renderDiscussion({reloadChat:false});}catch{}};
  $('sendButton').onclick=async()=>{const q=$('question').value.trim();if(!q||!selectedPaper)return;try{$('sendButton').disabled=true;messages=await call('ask',selectedPaper,q);$('question').value='';renderChat();}catch{}finally{syncControls();}};
  $('question').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))$('sendButton').click();};
- $('importButton').onclick=async()=>{try{const date=await call('importIssue');if(date)openIssue(date);}catch{}};$('exportButton').onclick=async()=>{const d=issue();if(d)try{await call('exportIssue',d.date);notify('Issue exported.');}catch{}};
+ $('importButton').onclick=async()=>{try{const date=await call('importIssue');if(date){$('search').value='';search='';$('interestFilter').checked=false;setArchiveFilter('imported');await openIssue(date);}}catch{}};$('exportButton').onclick=async()=>{const d=issue();if(d)try{await call('exportIssue',d.date);notify('Issue exported.');}catch{}};
  $('generateButton').onclick=async()=>{try{const d=await call('generate');await openIssue(d.date);}catch{}};$('cancelButton').onclick=()=>call('cancel').catch(()=>{});
  $('connectButton').onclick=async()=>{try{$('codexStatus').textContent='Checking…';const r=await call('connectCodex');$('codexStatus').textContent=r.detail||'Connected';}catch{$('codexStatus').textContent='Connection failed · see message';}};
  $('loginButton').onclick=async()=>{try{notify(await call('loginCodex'));}catch{}};
  $('chooseCodex').onclick=async()=>{try{state.settings=await call('chooseCodex');$('codexPath').textContent=state.settings.codexPath||'Auto-discover Codex';}catch{}};
  $('openLibrary').onclick=()=>call('openLibrary').catch(()=>{});
- $('settingEngine').onchange=()=>{refreshEngineControls();if($('settingEngine').value==='lmStudio')refreshModels().catch(()=>{});};$('refreshModels').onclick=()=>refreshModels().catch(()=>{});$('saveWorkflow').onclick=async()=>{try{const saved=await call('saveWorkflow',$('workflow').value);$('workflow').value=saved;notify('Daily workflow saved.');}catch{}};$('restoreWorkflow').onclick=async()=>{if(!confirm('Restore the original daily digest workflow?'))return;try{$('workflow').value=await call('restoreWorkflow');notify('Original workflow restored.');}catch{}};
+ $('settingEngine').onchange=()=>{refreshEngineControls();if($('settingEngine').value==='lmStudio')refreshModels().catch(()=>{});};$('refreshModels').onclick=()=>refreshModels().catch(()=>{});
  $('testEngine').onclick=$('testCodexFollowUp').onclick=async()=>{try{await saveSettings();const answer=await call('testEngine');notify('Engine answered: '+String(answer).slice(0,180));}catch{}};
 });

@@ -11,7 +11,9 @@ function findCodex(explicit='',{platform=process.platform,paths=(process.env.PAT
  if(platform==='win32')for(const d of dirs)for(const base of [path.join(d,'node_modules','@openai','codex'),path.join(d,'node_modules','@openai','codex-win32-x64'),path.join(d,'node_modules','@openai','codex-win32-arm64')])for(const arch of ['x86_64-pc-windows-msvc','aarch64-pc-windows-msvc'])candidates.push(path.join(base,'vendor',arch,'codex','codex.exe'));
  return candidates.find(valid)||null;
 }
-function codexArgs({output,schema,model=''}){return ['--search','--ask-for-approval','never','exec','--ignore-user-config','--sandbox','read-only','--skip-git-repo-check','--ephemeral','--json','--color','never','--output-last-message',output,...(schema?['--output-schema',schema]:[]),...(model?['--model',model]:[]),'-'];}
+function codexArgs({output,schema,model='',webSearch=true}){
+ return [...(webSearch?['--search']:['-c','web_search="disabled"']),'--ask-for-approval','never','exec','--ignore-user-config','--sandbox','read-only','--skip-git-repo-check','--ephemeral','--json','--color','never','--output-last-message',output,...(schema?['--output-schema',schema]:[]),...(model?['--model',model]:[]),'-'];
+}
 function validateEvents(text,needsSearch){const events=text.split('\n').flatMap(l=>{try{return [JSON.parse(l)];}catch{return [];}});const complete=events.find(e=>e.type==='turn.completed');if(!complete)throw Error('Codex did not complete the turn. Nothing was saved.');if(needsSearch&&!events.some(e=>['web_search','web_search_call'].includes(e.item?.type)))throw Error('Codex did not record live web search. The digest was not saved.');return complete.usage||{};}
 const localAnswerLimit=3000;
 

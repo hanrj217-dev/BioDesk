@@ -67,14 +67,15 @@ enum EnginePolicy {
         let candidates = [UserDefaults.standard.string(forKey: "codexPath") ?? "", home + "/.local/bin/codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex", "/Applications/Codex.app/Contents/Resources/codex"]
         return candidates.first { !$0.isEmpty && FileManager.default.isExecutableFile(atPath: $0) }.map { URL(fileURLWithPath: $0) }
     }
-    static func arguments(output: URL, schema: URL?, model: String) -> [String] {
-        var a = ["--search", "--ask-for-approval", "never", "exec", "--ignore-user-config", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--json", "--color", "never", "--output-last-message", output.path]
+    static func arguments(output: URL, schema: URL?, model: String, webSearch: Bool = true) -> [String] {
+        var a = webSearch ? ["--search"] : ["-c", "web_search=\"disabled\""]
+        a += ["--ask-for-approval", "never", "exec", "--ignore-user-config", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--json", "--color", "never", "--output-last-message", output.path]
         if let schema = schema { a += ["--output-schema", schema.path] }
         if !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { a += ["--model", model.trimmingCharacters(in: .whitespacesAndNewlines)] }
         return a + ["-"]
     }
     func cancel() { cancelled = true; process?.terminate() }
-    func run(prompt: String, library: Library, model: String = "", schema: URL? = nil, seconds: Double = 1800) async throws -> APIResult {
+    func run(prompt: String, library: Library, model: String = "", schema: URL? = nil, seconds: Double = 1800, webSearch: Bool = true) async throws -> APIResult {
         guard process == nil else { throw BioError.message("A Codex request is already running.") }
         guard let exe = Self.executable() else { throw BioError.message("Codex CLI was not found. Choose its executable in Settings, and sign in with ‘codex login’.") }
         let directory = library.runsURL.appendingPathComponent(UUID().uuidString)
@@ -85,7 +86,7 @@ enum EnginePolicy {
         let handle = try FileHandle(forWritingTo: log)
         let errorHandle = try FileHandle(forWritingTo: stderr)
         let task = Process(); task.executableURL = exe; task.currentDirectoryURL = directory
-        task.arguments = Self.arguments(output: output, schema: schema, model: model)
+        task.arguments = Self.arguments(output: output, schema: schema, model: model, webSearch: webSearch)
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = FileManager.default.homeDirectoryForCurrentUser.path + "/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         task.environment = env
@@ -103,7 +104,7 @@ enum EnginePolicy {
                     }
                     guard let answer = try? String(contentsOf: output, encoding: .utf8), !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continuation.resume(throwing: BioError.message("Codex finished without a readable answer.")); return }
                     let events = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
-                    if schema != nil && !events.contains(where: { event in
+                    if webSearch && schema != nil && !events.contains(where: { event in
                         let item = event["item"] as? [String: Any] ?? [:]
                         return ["web_search", "web_search_call"].contains(item["type"] as? String ?? "")
                     }) { continuation.resume(throwing: BioError.message("Codex returned a digest without recorded web-search activity. It was retained in runs for review, but not added as a researched issue.")); return }
