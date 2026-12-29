@@ -90,8 +90,8 @@ struct AdaptivePaperReadingView: View {
                     }
                     if !notes.isEmpty {
                         noteDisclosure(notes, title: card == .finding
-                            ? text("Expand evidence and methods", "展开证据与方法", "Ampliar evidencia y métodos")
-                            : text("Read saved sections", "阅读已保存的章节", "Leer las secciones guardadas"))
+                            ? text("Evidence and methods", "证据与方法", "Evidencia y métodos")
+                            : text("Saved sections", "已保存的章节", "Secciones guardadas"))
                     }
                 }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(nsColor: .textBackgroundColor)).cornerRadius(8)
@@ -144,7 +144,7 @@ struct AdaptivePaperReadingView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !notes.isEmpty {
-                noteDisclosure(notes, title: text("Show supporting notes", "展开支持笔记", "Ver las notas de apoyo"))
+                noteDisclosure(notes, title: text("Supporting notes", "支持笔记", "Notas de apoyo"))
             }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(nsColor: .textBackgroundColor)).cornerRadius(8)
@@ -173,10 +173,64 @@ struct AdaptivePaperReadingView: View {
     }
 
     private func noteDisclosure(_ notes: [SavedReadingSection], title: String) -> some View {
-        DisclosureGroup(title) {
+        ReaderDisclosure(title: title, language: language) {
             ForEach(notes) { note in
                 PaperSectionView(paperID: paper.id, index: note.index, section: note.section, language: language)
             }
-        }.accessibilityLabel(Text(title)).padding(.top, 3)
+        }.padding(.top, 3)
+    }
+}
+
+struct ReaderDisclosure<Content: View>: View {
+    @EnvironmentObject var model: AppModel
+    @State private var isExpanded = false
+    @State private var isHovered = false
+
+    let title: String
+    let language: SummaryLanguage
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                isExpanded.toggle()
+            } label: {
+                HStack(spacing: 12) {
+                    Text(title)
+                        .font(.system(size: model.fontSize))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: model.fontSize * 0.8, weight: .semibold))
+                        .frame(width: model.fontSize)
+                        .foregroundColor(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(minHeight: 44)
+                .background(leafGreen.opacity(isHovered ? 0.16 : 0.07), in: RoundedRectangle(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(leafGreen.opacity(0.25))
+                        .allowsHitTesting(false)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { isHovered = $0 }
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(Text(expansionState))
+
+            if isExpanded { content() }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var expansionState: String {
+        let copy = isExpanded
+            ? ReadingCopy("Expanded", "已展开", "Expandido")
+            : ReadingCopy("Collapsed", "已折叠", "Contraído")
+        return copy.text(in: language)
     }
 }

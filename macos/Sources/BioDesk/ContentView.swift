@@ -152,7 +152,9 @@ struct ReaderView: View {
                 ForEach(digest.papers) { paper in
                     PaperView(paper: paper, language: digest.language ?? .english, imported: digest.isImported)
                     if paper.role == "main" {
-                        DisclosureGroup("About this issue & source coverage") {
+                        let language = digest.language ?? .english
+                        ReaderDisclosure(title: ReadingCopy("About this issue & source coverage", "本期摘要与来源范围", "Acerca de esta edición y sus fuentes").text(in: language),
+                                         language: language) {
                             VStack(alignment: .leading, spacing: 10) {
                                 ForEach(digest.papers) { source in
                                     Text(source.title).font(.system(size: 13, weight: .semibold))
@@ -160,8 +162,8 @@ struct ReaderView: View {
                                         .font(.system(size: 12)).foregroundColor(.secondary).textSelection(.enabled)
                                 }
                                 if !digest.selectionNote.isEmpty { MarkdownText(text: digest.selectionNote, size: 13).foregroundColor(.secondary) }
-                            }.padding(.top, 8)
-                        }.font(.system(size: 12)).padding(13).background(leafGreen.opacity(0.045)).cornerRadius(8)
+                            }.padding(.horizontal, 12)
+                        }
                     }
                     if paper.id != digest.papers.last?.id { Divider().padding(.vertical, 7) }
                 }
@@ -274,11 +276,11 @@ struct PaperView: View {
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(leafGreen.opacity(0.055)).cornerRadius(9)
         }
         if !fieldEntries.isEmpty {
-            DisclosureGroup(language.fieldGlossaryTitle) {
+            ReaderDisclosure(title: language.fieldGlossaryTitle, language: language) {
                 VStack(alignment: .leading, spacing: 10) {
                     glossaryEntries(fieldEntries)
-                }.padding(.top, 8).frame(maxWidth: .infinity, alignment: .leading)
-            }.padding(14).background(leafGreen.opacity(0.055)).cornerRadius(9)
+                }.padding(.horizontal, 12).frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
@@ -312,9 +314,10 @@ struct PaperSectionView: View {
                 }.help("Select any sentence or phrase, then right-click and choose Highlight Selection or Explain Jargon")
             }
             if section.heading.localizedCaseInsensitiveContains("figure") || section.heading.localizedCaseInsensitiveContains("result blocks") {
-                DisclosureGroup("Show detailed evidence") {
-                    MarkdownText(text: section.body, size: model.fontSize, highlights: selected, onToggleHighlight: { model.toggleSentenceHighlight($0, in: key) }, onExplainJargon: { value in Task { await model.explainJargon(value, paperID: paperID) } }).padding(.top, 10)
-                }.padding(13).background(leafGreen.opacity(0.045)).cornerRadius(8)
+                ReaderDisclosure(title: ReadingCopy("Detailed evidence", "详细证据", "Evidencia detallada").text(in: language),
+                                 language: language) {
+                    MarkdownText(text: section.body, size: model.fontSize, highlights: selected, onToggleHighlight: { model.toggleSentenceHighlight($0, in: key) }, onExplainJargon: { value in Task { await model.explainJargon(value, paperID: paperID) } }).padding(.horizontal, 12)
+                }
             } else {
                 MarkdownText(text: section.body, size: model.fontSize, highlights: selected, onToggleHighlight: { model.toggleSentenceHighlight($0, in: key) }, onExplainJargon: { value in Task { await model.explainJargon(value, paperID: paperID) } })
             }
