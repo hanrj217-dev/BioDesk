@@ -135,6 +135,39 @@ import AppKit
         check(!model.filterByInterests && model.visibleIssues.count == 2, "Clearing interests restores the broad archive")
         model.issues = loaded
         model.select(issue.id, markAsRead: false)
+        let archiveFile = lib.issuesURL.appendingPathComponent(issue.id + ".json")
+        let originalArchive = try Data(contentsOf: archiveFile)
+        let mainID = issue.papers[0].id
+        let otherID = issue.papers[1].id
+        check(model.readingExperience.mode(for: mainID) == .fullDigest, "An existing library starts in Full digest")
+        model.setDefaultReadingMode(.focused)
+        model.setReadingMode(.guided, for: mainID)
+        model.setGuidePosition(.comparison, for: mainID)
+        model.setTeachBackAnswer("Private scratch answer.", for: .evidence, paperID: mainID)
+        model.setReadingMode(.fullDigest, for: mainID)
+        model.setReadingMode(.guided, for: mainID)
+        check(model.readingExperience.mode(for: mainID) == .guided &&
+              model.readingExperience.mode(for: otherID) == .focused &&
+              model.readingExperience.guidePositions[mainID] == .comparison &&
+              model.teachBackDrafts[mainID]?[.evidence] == "Private scratch answer.", "Per-paper mode switches retain guide progress and in-memory answers")
+        let reopened = AppModel()
+        check(reopened.readingExperience == model.readingExperience && reopened.teachBackDrafts.isEmpty, "Reading preferences and progress resume while teach-back remains session-only")
+        model.setReadingMode(nil, for: mainID)
+        check(model.readingExperience.mode(for: mainID) == .focused && model.readingExperience.guidePositions[mainID] == .comparison, "Removing an override restores the default without clearing progress")
+        model.setDefaultReadingMode(.fullDigest)
+        let finalArchive = try Data(contentsOf: archiveFile)
+        check(originalArchive == finalArchive && model.selectedIssue?.id == issue.id && model.selectedPaper?.id == mainID,
+              "Adaptive reading leaves the canonical archive and selection intact")
+        var legacyHeadings = issue.papers[0]
+        legacyHeadings.sections = [
+            PaperSection(heading: "1. Paper Information", body: "Legacy metadata."),
+            PaperSection(heading: "3. What Was Already Known?", body: "**Prior work** measured a response. The context was restricted."),
+            PaperSection(heading: "11. Limitaciones y debilidades", body: "La muestra era pequeña.")
+        ]
+        check(ReadingTopic.known.section(in: legacyHeadings)?.index == 1 &&
+              ReadingTopic.known.section(in: legacyHeadings)?.excerpt.hasPrefix("Prior work") == true &&
+              ReadingTopic.limitations.section(in: legacyHeadings)?.index == 2 &&
+              ReadingTopic.evidence.section(in: legacyHeadings) == nil, "Focused view finds legacy and localized headings and leaves unavailable evidence blank")
         let storedTerm = JargonEntry(term: "Test cached term", explanation: "Definition already saved.")
         model.state.jargon[issue.papers[0].id] = [storedTerm]
         model.followUpEngine = .lmStudio

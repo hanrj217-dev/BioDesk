@@ -150,7 +150,7 @@ struct ReaderView: View {
                 Text(digest.readerTitle).font(.system(size: 34, weight: .regular, design: .serif)).fixedSize(horizontal: false, vertical: true)
                 if !digest.readerStory.isEmpty { MarkdownText(text: digest.readerStory, size: model.fontSize + 1).foregroundColor(.secondary) }
                 ForEach(digest.papers) { paper in
-                    PaperView(paper: paper, language: digest.language ?? .english).environmentObject(model)
+                    PaperView(paper: paper, language: digest.language ?? .english, imported: digest.isImported)
                     if paper.role == "main" {
                         DisclosureGroup("About this issue & source coverage") {
                             VStack(alignment: .leading, spacing: 10) {
@@ -223,6 +223,7 @@ struct PaperView: View {
     @EnvironmentObject var model: AppModel
     let paper: Paper
     var language: SummaryLanguage = .english
+    var imported = false
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
@@ -243,16 +244,25 @@ struct PaperView: View {
                 Label("Matches your interests: " + matchingInterests.joined(separator: " · "), systemImage: "scope")
                     .font(.system(size: 11, weight: .medium)).foregroundColor(leafGreen)
             }
-            ForEach(Array(paper.sections.enumerated()), id: \.offset) { index, section in
-                if !MainPaperFormat.isPaperInformation(section.heading) {
-                    Divider().padding(.top, index == 0 ? 8 : 18).padding(.bottom, 12)
-                    PaperSectionView(paperID: paper.id, index: index, section: section, language: language).environmentObject(model)
-                    if section.heading.hasSuffix("Background") { glossary }
-                }
+            PaperReadingModePicker(paperID: paper.id, language: language)
+            let mode = model.readingExperience.mode(for: paper.id)
+            if mode == .fullDigest { fullDigest }
+            else {
+                AdaptivePaperReadingView(paper: paper, language: language, mode: mode, imported: imported)
+                glossary
             }
-            if !paper.sections.contains(where: { $0.heading.hasSuffix("Background") }) { glossary }
             Button { model.selectPaper(paper.id); model.showChat = true } label: { Label("Discuss this paper", systemImage: "bubble.left").font(.system(size: 12, weight: .medium)) }.buttonStyle(.bordered).padding(.top, 5)
         }.padding(.vertical, 5)
+    }
+    @ViewBuilder private var fullDigest: some View {
+        ForEach(Array(paper.sections.enumerated()), id: \.offset) { index, section in
+            if !MainPaperFormat.isPaperInformation(section.heading) {
+                Divider().padding(.top, index == 0 ? 8 : 18).padding(.bottom, 12)
+                PaperSectionView(paperID: paper.id, index: index, section: section, language: language)
+                if section.heading.hasSuffix("Background") { glossary }
+            }
+        }
+        if !paper.sections.contains(where: { $0.heading.hasSuffix("Background") }) { glossary }
     }
     @ViewBuilder var glossary: some View {
         let entries = model.jargon(for: paper)
@@ -479,6 +489,7 @@ struct PreferencesView: View {
                 }
                 digestSettings
                 styleSettings
+                readingSettings
                 followUpSettings
                 displaySettings
             }.padding(28)
@@ -546,6 +557,26 @@ struct PreferencesView: View {
             Text("Customize the tone, structure, and wording of future digests. Review suggestions before applying them.")
                 .font(.callout).foregroundColor(.secondary)
             Button("Customize digest style…") { showStyle = true }
+        }
+    }
+    private var readingSettings: some View {
+        let language = model.summaryLanguage
+        return VStack(alignment: .leading, spacing: 12) {
+            Divider()
+            Text(ReadingCopy("Reading Experience", "阅读体验", "Experiencia de lectura").text(in: language))
+                .font(.system(size: 18, weight: .semibold)).foregroundColor(leafGreen)
+            Picker(ReadingCopy("Default reading mode", "默认阅读模式", "Modo de lectura predeterminado").text(in: language), selection: Binding(
+                get: { model.readingExperience.defaultMode },
+                set: { model.setDefaultReadingMode($0) }
+            )) {
+                ForEach(PaperReadingMode.allCases) { mode in
+                    Text(mode.label.text(in: language)).tag(mode)
+                }
+            }.pickerStyle(.menu)
+            Text(ReadingCopy("Guided walks through the evidence. Focused shows key excerpts. You can switch views for any paper.",
+                             "引导阅读带你逐步查看证据，重点速读展示关键摘录。每篇论文都可独立切换。",
+                             "La lectura guiada recorre la evidencia. La enfocada muestra extractos clave. Puedes cambiar la vista de cada artículo.").text(in: language))
+                .font(.callout).foregroundColor(.secondary)
         }
     }
     private var scheduleTime: Binding<Date> {

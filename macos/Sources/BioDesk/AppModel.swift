@@ -22,6 +22,8 @@ import UniformTypeIdentifiers
     @Published var showSidebar: Bool = UserDefaults.standard.object(forKey: "showSidebar") as? Bool ?? true
     @Published var showSettings = false
     @Published private(set) var readerZoom: Double = 1
+    @Published private(set) var readingExperience = ReadingExperience()
+    @Published private(set) var teachBackDrafts: [String: [TeachBackPrompt: String]] = [:]
     func setReaderZoom(_ value: Double) { readerZoom = ReaderZoom.clamped(value) }
     @Published private(set) var digestStyle = DigestStyle()
     @Published private(set) var styleMessage = ""
@@ -149,6 +151,7 @@ import UniformTypeIdentifiers
             state = try lib.readState()
             try refresh()
             researchInterests = try lib.researchInterests()
+            readingExperience = try lib.readingExperience()
         } catch { self.error = ErrorReport.from(error) }
         // A fresh internal-test installation must not consume a daily attempt before
         // its owner has connected Codex. Existing users retain their saved setting.
@@ -169,6 +172,27 @@ import UniformTypeIdentifiers
         guard let library = library else { return }
         issues = try library.load()
         if selectedDate == nil { select(issues.first?.date, markAsRead: false) }
+    }
+    func setDefaultReadingMode(_ mode: PaperReadingMode) {
+        updateReadingExperience { $0.defaultMode = mode }
+    }
+    func setReadingMode(_ mode: PaperReadingMode?, for paperID: String) {
+        updateReadingExperience { $0.paperModes[paperID] = mode }
+    }
+    func setGuidePosition(_ step: PaperGuideStep, for paperID: String) {
+        updateReadingExperience { $0.guidePositions[paperID] = step }
+    }
+    func setTeachBackAnswer(_ text: String, for prompt: TeachBackPrompt, paperID: String) {
+        teachBackDrafts[paperID, default: [:]][prompt] = text
+    }
+    private func updateReadingExperience(_ update: (inout ReadingExperience) -> Void) {
+        guard let library else { return }
+        do {
+            var next = try library.readingExperience()
+            update(&next)
+            try library.saveReadingExperience(next)
+            readingExperience = next
+        } catch { self.error = ErrorReport.from(error) }
     }
     func updateResearchInterests(_ interests: ResearchInterests) {
         guard let library else { return }

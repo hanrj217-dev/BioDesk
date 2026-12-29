@@ -54,6 +54,16 @@ final class Library {
     func saveDigestStyle(_ style: DigestStyle) throws {
         try save(style, to: root.appendingPathComponent("digest-style.json"))
     }
+    func readingExperience() throws -> ReadingExperience {
+        let url = root.appendingPathComponent("reading-experience.json")
+        guard fm.fileExists(atPath: url.path) else { return ReadingExperience() }
+        let experience = try decoder.decode(ReadingExperience.self, from: Data(contentsOf: url))
+        guard experience.version == 1 else { throw BioError.message("The reading preferences use an unsupported version.") }
+        return experience
+    }
+    func saveReadingExperience(_ experience: ReadingExperience) throws {
+        try save(experience, to: root.appendingPathComponent("reading-experience.json"))
+    }
     func importDigest(from data: Data) throws -> Digest {
         var digest = try decoder.decode(Digest.self, from: data)
         digest.imported = true

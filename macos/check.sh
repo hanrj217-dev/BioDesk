@@ -11,7 +11,7 @@ cp "$PROJECT_DIR/Sources/BioDesk/Resources/digest-style-schema.json" "$BUILD_DIR
 cp "$PROJECT_DIR/Sources/BioDesk/Resources/field-glossary.json" "$BUILD_DIR/Resources/field-glossary.json"
 source_files=()
 for source in "$PROJECT_DIR"/Sources/BioDesk/*.swift; do
-    case "${source##*/}" in BioDeskApp.swift|ContentView.swift) continue ;; esac
+    case "${source##*/}" in BioDeskApp.swift|ContentView.swift|AdaptivePaperReadingView.swift) continue ;; esac
     source_files+=("$source")
 done
 swiftc -parse-as-library -module-cache-path "$BUILD_DIR/cache" -sdk "$SDK_PATH" "${source_files[@]}" \
