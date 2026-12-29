@@ -21,7 +21,7 @@ struct ReadingCopy {
 }
 
 enum PaperReadingMode: String, CaseIterable, Codable, Identifiable {
-    case fullDigest, guided, focused
+    case guided, focused, fullDigest
 
     var id: Self { self }
     var label: ReadingCopy {
@@ -37,7 +37,6 @@ struct ReadingExperience: Codable, Equatable {
     var version = 1
     var defaultMode: PaperReadingMode = .fullDigest
     var paperModes: [String: PaperReadingMode] = [:]
-    var guidePositions: [String: PaperGuideStep] = [:]
 
     func mode(for paperID: String) -> PaperReadingMode {
         paperModes[paperID] ?? defaultMode
@@ -103,77 +102,89 @@ enum FocusedReadingCard: CaseIterable, Identifiable {
     }
 }
 
-enum PaperGuideStep: Int, CaseIterable, Codable, Identifiable {
-    case question, evidence, comparison, interpretation, teachBack
+enum GuidedReadingCard: CaseIterable, Identifiable {
+    case bigPicture, experiment, result, meaning, limits
 
     var id: Self { self }
-    var label: ReadingCopy {
+
+    var title: ReadingCopy {
         switch self {
-        case .question: return .init("Find the question", "找出研究问题", "Identifica la pregunta")
-        case .evidence: return .init("Inspect one figure or table", "读一幅图或一张表", "Examina una figura o tabla")
-        case .comparison: return .init("Check the comparison", "检查比较设计", "Comprueba la comparación")
-        case .interpretation: return .init("Reason from result to claim", "从结果推到结论", "Pasa del resultado a la afirmación")
-        case .teachBack: return .init("Explain it from memory", "合上论文，复述要点", "Explícalo de memoria")
+        case .bigPicture: return .init("The big picture", "这篇论文讲什么", "La idea general")
+        case .experiment: return .init("What the researchers did", "研究者做了什么", "Qué hicieron los investigadores")
+        case .result: return .init("What they found", "他们发现了什么", "Qué encontraron")
+        case .meaning: return .init("Why the finding matters", "这项发现为什么重要", "Por qué importa el hallazgo")
+        case .limits: return .init("What the result can tell us", "这项结果能说明什么", "Hasta dónde llega el resultado")
         }
     }
 
-    var instruction: ReadingCopy {
+    var introduction: ReadingCopy {
         switch self {
-        case .question:
+        case .bigPicture:
             return .init(
-                "This guide is for original research. Start with the abstract and the end of the introduction. What gap are the authors trying to address? Put the question into one sentence.",
-                "本引导适用于原创研究。先读摘要和引言末尾。作者试图解决什么知识空白？用一句话写出研究问题。",
-                "Esta guía es para investigaciones originales. Empieza por el resumen y el final de la introducción. ¿Qué vacío intentan resolver los autores? Formula la pregunta en una frase."
+                "A study starts with something scientists still don’t understand. That gap is the reason for the experiment.",
+                "研究通常从科学家还不了解的问题开始。这个知识空白就是做实验的原因。",
+                "Un estudio suele empezar con algo que aún no se entiende. Ese vacío explica por qué se hizo el experimento."
             )
-        case .evidence:
+        case .experiment:
             return .init(
-                "Open the original paper and choose one figure or table behind the main claim. Read its caption, axes and units. What was measured, what was compared, and what does each point or bar represent? Describe the pattern you see.",
-                "打开原论文，选一幅支撑核心结论的图或一张表。读图注、坐标轴和单位。测量了什么？比较了什么？每个点或柱代表什么？描述你看到的规律。",
-                "Abre el artículo original y elige una figura o tabla que sustente la afirmación principal. Lee la leyenda, los ejes y las unidades. ¿Qué se midió y comparó? ¿Qué representa cada punto o barra? Describe el patrón."
+                "An experiment usually compares two or more conditions. A control is a condition the researchers use as a reference, and a readout is what they measure in each group.",
+                "实验通常会比较两种或多种条件。对照是用于比较的参考条件，读出指标是各组实际测量的结果。",
+                "Un experimento suele comparar dos o más condiciones. Un control sirve como referencia y una lectura es lo que se mide en cada grupo."
             )
-        case .comparison:
+        case .result:
             return .init(
-                "Find the matching Results and Methods. Identify the control or baseline, what counts as one sample, and whether replicates are biological or technical. Check the size of the result and its uncertainty. Record whichever details you could not find.",
-                "找到对应的结果与方法。确认对照或基线、一个样本指什么，以及重复是生物学还是技术重复。检查效应大小和不确定性，记下未找到的信息。",
-                "Busca los Resultados y Métodos correspondientes. Identifica el control o la referencia, qué cuenta como muestra y si las réplicas son biológicas o técnicas. Comprueba la magnitud y la incertidumbre. Anota lo que no encuentres."
+                "The result is the pattern in the measurements. It helps to keep what changed separate from the researchers’ explanation of why it changed.",
+                "结果是测量中观察到的规律。哪些东西发生了变化，与研究者如何解释这些变化，是两个不同的问题。",
+                "El resultado es el patrón que aparece en las mediciones. Lo que cambió y la explicación de por qué cambió son cosas distintas."
             )
-        case .interpretation:
+        case .meaning:
             return .init(
-                "Compare your observation with the authors’ interpretation. What follows directly from the measurement? What depends on a proxy, a causal assumption, or a proposed mechanism? Name one limitation and which part of the claim it constrains.",
-                "将你的观察与作者的解释对照。哪些结论直接来自测量？哪些依赖间接指标、因果假设或提出的机制？指出一项局限，并说明它限制哪部分结论。",
-                "Compara tu observación con la interpretación de los autores. ¿Qué se desprende directamente de la medición? ¿Qué depende de un indicador indirecto, un supuesto causal o un mecanismo propuesto? Identifica una limitación y qué parte de la afirmación restringe."
+                "A finding matters when it changes what researchers think or gives them a better way to study the problem. That implication comes from the result and the authors’ interpretation of it.",
+                "如果一项发现改变了研究者的理解，或提供了更好的研究方法，它就有意义。这种意义来自实验结果以及作者对结果的解释。",
+                "Un hallazgo importa cuando cambia lo que pensamos o aporta una mejor forma de estudiar el problema. Su relevancia depende del resultado y de cómo lo interpretan los autores."
             )
-        case .teachBack:
+        case .limits:
             return .init(
-                "Put the paper aside and answer the five prompts. Reopen the original to check the details you could not recall.",
-                "先合上论文，回答五个问题。再打开原文核对记不清的细节。",
-                "Deja el artículo a un lado y responde a las cinco preguntas. Vuelve al original para comprobar los detalles que no recuerdes."
+                "Evidence applies most directly to the organisms and conditions the researchers studied. A limitation tells you where another experiment would be needed.",
+                "证据最直接适用于研究者实际考察的生物与实验条件。局限说明了哪些地方还需要进一步实验。",
+                "La evidencia se aplica sobre todo a los organismos y las condiciones del estudio. Una limitación indica dónde haría falta otro experimento."
             )
         }
     }
 
     var topics: [ReadingTopic] {
         switch self {
-        case .question: return [.gap, .background]
-        case .evidence: return [.finding, .evidence]
-        case .comparison: return [.methods, .evidence]
-        case .interpretation: return [.limitations, .nextTests]
-        case .teachBack: return []
+        case .bigPicture: return [.gap, .background, .known]
+        case .experiment: return [.methods]
+        case .result: return [.finding, .evidence]
+        case .meaning: return [.importance]
+        case .limits: return [.limitations, .nextTests]
         }
     }
-}
 
-enum TeachBackPrompt: CaseIterable, Identifiable {
-    case question, evidence, observation, interpretation, uncertainty
+    func sections(in paper: Paper) -> [SavedReadingSection] {
+        topics.compactMap { $0.section(in: paper) }
+    }
 
-    var id: Self { self }
-    var label: ReadingCopy {
-        switch self {
-        case .question: return .init("Question — What did the authors want to know?", "问题：作者想弄清什么？", "Pregunta — ¿Qué querían saber los autores?")
-        case .evidence: return .init("Evidence checked — What was measured and compared?", "核对过的证据：测量和比较了什么？", "Evidencia revisada — ¿Qué se midió y comparó?")
-        case .observation: return .init("Observation — What pattern did you see and under what conditions?", "观察：在什么条件下看到了什么规律？", "Observación — ¿Qué patrón viste y en qué condiciones?")
-        case .interpretation: return .init("Interpretation — Which part of the claim does the evidence support?", "解释：证据支持哪一部分结论？", "Interpretación — ¿Qué parte de la afirmación apoya la evidencia?")
-        case .uncertainty: return .init("Uncertainty — What remains unclear, and what would you check next?", "不确定性：什么仍不清楚？接下来要核对什么？", "Incertidumbre — ¿Qué queda por aclarar y qué revisarías después?")
-        }
+    func context(in paper: Paper) -> String? {
+        if let excerpt = sections(in: paper).map(\.excerpt).first(where: { !$0.isEmpty }) { return excerpt }
+        // The structured methods field remains useful for older or shorter digests.
+        guard self == .experiment else { return nil }
+        let methods = paper.methods.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !methods.isEmpty else { return nil }
+        return methods.count > 360 ? String(methods.prefix(360)) + "…" : methods
+    }
+
+    static func keyTerms(for contexts: [String], from glossary: [JargonEntry]) -> [JargonEntry] {
+        let combined = ResearchInterests.normalized(contexts.joined(separator: " "))
+        return Array(glossary.filter { entry in
+            let key = ResearchInterests.normalized(entry.term)
+            guard !key.isEmpty else { return false }
+            // Chinese passages need phrase matching because words are not separated by spaces.
+            if key.unicodeScalars.contains(where: { (0x3400...0x9FFF).contains($0.value) }) {
+                return combined.contains(key)
+            }
+            return (" " + combined + " ").contains(" " + key + " ")
+        }.prefix(3))
     }
 }

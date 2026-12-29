@@ -6,21 +6,27 @@ struct PaperReadingModePicker: View {
     let language: SummaryLanguage
 
     var body: some View {
-        let label = ReadingCopy("Paper reading mode", "本文阅读模式", "Modo de lectura del artículo").text(in: language)
-        Picker(label, selection: Binding(
-            get: { model.readingExperience.paperModes[paperID] },
-            set: { model.setReadingMode($0, for: paperID) }
-        )) {
-            Text(defaultLabel).tag(Optional<PaperReadingMode>.none)
-            ForEach(PaperReadingMode.allCases) { mode in
-                Text(mode.label.text(in: language)).tag(Optional(mode))
+        let label = ReadingCopy("Reading view", "阅读视图", "Vista de lectura").text(in: language)
+        let selected = model.readingExperience.mode(for: paperID)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(label).font(.caption.weight(.medium)).foregroundColor(.secondary)
+                Spacer(minLength: 4)
+                if model.readingExperience.paperModes[paperID] != nil {
+                    Button(ReadingCopy("Use default", "恢复默认", "Usar el valor predeterminado").text(in: language)) {
+                        model.setReadingMode(nil, for: paperID)
+                    }.buttonStyle(.link).font(.caption)
+                }
             }
-        }.pickerStyle(.menu).accessibilityLabel(Text(label)).fixedSize(horizontal: true, vertical: false)
-    }
-
-    private var defaultLabel: String {
-        let mode = model.readingExperience.defaultMode.label.text(in: language)
-        return ReadingCopy("Use default (\(mode))", "使用默认设置（\(mode)）", "Usar el modo predeterminado (\(mode))").text(in: language)
+            Picker(label, selection: Binding(
+                get: { selected },
+                set: { model.setReadingMode($0, for: paperID) }
+            )) {
+                ForEach(PaperReadingMode.allCases) { mode in
+                    Text(mode.label.text(in: language)).tag(mode)
+                }
+            }.pickerStyle(.segmented).labelsHidden().accessibilityLabel(Text(label))
+        }.frame(maxWidth: 390, alignment: .leading)
     }
 }
 
@@ -32,13 +38,23 @@ struct AdaptivePaperReadingView: View {
     let imported: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Label(sourceLabel, systemImage: "doc.text")
-                .font(.callout.weight(.medium)).foregroundColor(leafGreen)
-            Text(text("Use the Original paper link to check figures, captions, and methods.",
-                      "可通过原论文链接核对图表、图注与方法。",
-                      "Usa el enlace al artículo original para comprobar las figuras, sus leyendas y los métodos."))
-                .font(.callout).foregroundColor(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(mode == .guided
+                     ? text("Guided walkthrough", "引导式导读", "Guía de lectura")
+                     : text("Focused reading", "重点速读", "Lectura enfocada"))
+                    .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                if mode == .guided {
+                    Text(text("Start with the big picture, then follow the experiment and its findings. Open the supporting notes whenever you want more detail.",
+                              "先了解论文的整体思路，再看实验和发现。想了解更多细节时，可以展开支持笔记。",
+                              "Empieza por la idea general y sigue el experimento y sus hallazgos. Abre las notas de apoyo cuando quieras más detalles."))
+                        .font(.callout).foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Label(sourceLabel, systemImage: "doc.text")
+                    .font(.caption.weight(.medium)).foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if mode == .guided { guided }
             else { focused }
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -61,8 +77,6 @@ struct AdaptivePaperReadingView: View {
     }
 
     @ViewBuilder private var focused: some View {
-        Text(text("Focused reading", "重点速读", "Lectura enfocada"))
-            .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
         if FocusedReadingCard.allCases.flatMap(\.topics).contains(where: { $0.section(in: paper) != nil }) {
             ForEach(FocusedReadingCard.allCases) { card in
                 let notes = card.topics.compactMap { $0.section(in: paper) }
@@ -90,50 +104,66 @@ struct AdaptivePaperReadingView: View {
         }
     }
 
-    private var guided: some View {
-        let step = model.readingExperience.guidePositions[paper.id] ?? .question
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text(text("Guided reading", "引导阅读", "Lectura guiada"))
-                    .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                Spacer()
-                let number = step.rawValue + 1
-                let total = PaperGuideStep.allCases.count
-                Text(text("Step \(number) of \(total)", "第 \(number) 步，共 \(total) 步", "Paso \(number) de \(total)"))
+    @ViewBuilder private var guided: some View {
+        let cards = GuidedReadingCard.allCases.filter { $0.context(in: paper) != nil }
+        if cards.isEmpty {
+            Text(text("This saved digest has too little detail for a walkthrough. Switch to Full digest to read the available notes.",
+                      "这份已保存的摘要缺少导读所需的细节。可切换到完整摘要查看现有笔记。",
+                      "Este resumen no ofrece suficiente detalle para una guía. Cambia a Resumen completo para leer las notas disponibles."))
+                .font(.callout).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+        } else {
+            let entries = model.jargon(for: paper)
+            let glossary = entries + FieldGlossary.entries(in: paper.field, language: language, excluding: entries)
+            let terms = GuidedReadingCard.keyTerms(for: cards.compactMap { $0.context(in: paper) }, from: glossary)
+            if !terms.isEmpty { usefulTerms(terms) }
+            ForEach(cards) { card in
+                if let excerpt = card.context(in: paper) { guidedCard(card, excerpt: excerpt) }
+            }
+            if cards.count < GuidedReadingCard.allCases.count {
+                Text(text("This walkthrough covers the parts available in the saved digest.",
+                          "这份导读涵盖已保存摘要中有内容的部分。",
+                          "Esta guía cubre las partes disponibles en el resumen guardado."))
                     .font(.caption).foregroundColor(.secondary)
             }
-            if step == .question {
-                DisclosureGroup(text("Suggested pace", "建议阅读节奏", "Ritmo sugerido")) {
-                    Text(text("Try 5 minutes to orient yourself, 15 to follow a claim, and 15 to check the evidence and write a short summary. Go at your own pace.",
-                              "可用 5 分钟了解背景、15 分钟追踪一条结论、15 分钟核对证据并写下简短总结。可按自己的节奏进行。",
-                              "Prueba con 5 minutos para orientarte, 15 para seguir una afirmación y 15 para comprobar la evidencia y resumirla. Avanza a tu ritmo."))
-                        .font(.callout).padding(.top, 6)
-                }
-            }
-            Text(step.label.text(in: language)).font(.headline).accessibilityAddTraits(.isHeader)
-            Text(step.instruction.text(in: language))
-                .font(.system(size: model.fontSize)).fixedSize(horizontal: false, vertical: true)
-            if step == .teachBack {
-                teachBack
-            } else {
-                let notes = step.topics.compactMap { $0.section(in: paper) }
-                if notes.isEmpty {
-                    Text(missingNotes).font(.callout).foregroundColor(.secondary)
-                } else {
-                    noteDisclosure(notes, title: text("Show related digest notes", "查看相关摘要笔记", "Ver las notas relacionadas"))
-                }
-            }
-            HStack {
-                if let previous = PaperGuideStep(rawValue: step.rawValue - 1) {
-                    Button(text("Previous", "上一步", "Anterior")) { model.setGuidePosition(previous, for: paper.id) }
-                }
-                Spacer()
-                if let next = PaperGuideStep(rawValue: step.rawValue + 1) {
-                    Button(text("Next step", "下一步", "Siguiente paso")) { model.setGuidePosition(next, for: paper.id) }
-                        .buttonStyle(.borderedProminent)
-                }
-            }
         }
+    }
+
+    private func guidedCard(_ card: GuidedReadingCard, excerpt: String) -> some View {
+        let notes = card.sections(in: paper)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(card.title.text(in: language))
+                .font(.system(size: max(18, model.fontSize + 2), weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            Text(card.introduction.text(in: language))
+                .font(.system(size: model.fontSize)).foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(text("From the saved digest", "摘自已保存的摘要", "Del resumen guardado"))
+                    .font(.caption.weight(.semibold)).foregroundColor(leafGreen)
+                Text(excerpt).font(.system(size: model.fontSize)).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !notes.isEmpty {
+                noteDisclosure(notes, title: text("Show supporting notes", "展开支持笔记", "Ver las notas de apoyo"))
+            }
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(nsColor: .textBackgroundColor)).cornerRadius(8)
+    }
+
+    private func usefulTerms(_ terms: [JargonEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label(text("A few useful terms", "几个有用的术语", "Algunos términos útiles"), systemImage: "book")
+                .font(.headline).accessibilityAddTraits(.isHeader)
+            ForEach(terms) { entry in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(entry.term).font(.callout.weight(.semibold))
+                    Text(entry.explanation).font(.system(size: model.fontSize))
+                        .foregroundColor(.secondary).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(nsColor: .textBackgroundColor)).cornerRadius(8)
     }
 
     private var missingNotes: String {
@@ -148,25 +178,5 @@ struct AdaptivePaperReadingView: View {
                 PaperSectionView(paperID: paper.id, index: note.index, section: note.section, language: language)
             }
         }.accessibilityLabel(Text(title)).padding(.top, 3)
-    }
-
-    private var teachBack: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(text("Your answers stay in this session and clear when Paperase quits.",
-                      "答案仅保存在本次会话中，退出 Paperase 后会清除。",
-                      "Tus respuestas se mantienen en esta sesión y se borran al cerrar Paperase."))
-                .font(.caption).foregroundColor(.secondary)
-            ForEach(TeachBackPrompt.allCases) { prompt in
-                let label = prompt.label.text(in: language)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(label).font(.callout.weight(.semibold))
-                    TextField(text("Your answer", "你的答案", "Tu respuesta"), text: Binding(
-                        get: { model.teachBackDrafts[paper.id]?[prompt] ?? "" },
-                        set: { model.setTeachBackAnswer($0, for: prompt, paperID: paper.id) }
-                    ), axis: .vertical)
-                    .lineLimit(2...4).textFieldStyle(.roundedBorder).accessibilityLabel(label)
-                }
-            }
-        }
     }
 }

@@ -23,7 +23,6 @@ import UniformTypeIdentifiers
     @Published var showSettings = false
     @Published private(set) var readerZoom: Double = 1
     @Published private(set) var readingExperience = ReadingExperience()
-    @Published private(set) var teachBackDrafts: [String: [TeachBackPrompt: String]] = [:]
     func setReaderZoom(_ value: Double) { readerZoom = ReaderZoom.clamped(value) }
     @Published private(set) var digestStyle = DigestStyle()
     @Published private(set) var styleMessage = ""
@@ -178,12 +177,6 @@ import UniformTypeIdentifiers
     }
     func setReadingMode(_ mode: PaperReadingMode?, for paperID: String) {
         updateReadingExperience { $0.paperModes[paperID] = mode }
-    }
-    func setGuidePosition(_ step: PaperGuideStep, for paperID: String) {
-        updateReadingExperience { $0.guidePositions[paperID] = step }
-    }
-    func setTeachBackAnswer(_ text: String, for prompt: TeachBackPrompt, paperID: String) {
-        teachBackDrafts[paperID, default: [:]][prompt] = text
     }
     private func updateReadingExperience(_ update: (inout ReadingExperience) -> Void) {
         guard let library else { return }

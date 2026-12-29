@@ -573,9 +573,9 @@ struct PreferencesView: View {
                     Text(mode.label.text(in: language)).tag(mode)
                 }
             }.pickerStyle(.menu)
-            Text(ReadingCopy("Guided walks through the evidence. Focused shows key excerpts. You can switch views for any paper.",
-                             "引导阅读带你逐步查看证据，重点速读展示关键摘录。每篇论文都可独立切换。",
-                             "La lectura guiada recorre la evidencia. La enfocada muestra extractos clave. Puedes cambiar la vista de cada artículo.").text(in: language))
+            Text(ReadingCopy("Guided explains each part in order. Focused shows key excerpts. You can switch views for any paper.",
+                             "引导阅读按顺序解释论文各部分，重点速读展示关键摘录。每篇论文都可独立切换。",
+                             "La lectura guiada explica cada parte en orden. La enfocada muestra extractos clave. Puedes cambiar la vista de cada artículo.").text(in: language))
                 .font(.callout).foregroundColor(.secondary)
         }
     }

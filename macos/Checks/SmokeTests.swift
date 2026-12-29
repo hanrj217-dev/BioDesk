@@ -142,18 +142,18 @@ import AppKit
         check(model.readingExperience.mode(for: mainID) == .fullDigest, "An existing library starts in Full digest")
         model.setDefaultReadingMode(.focused)
         model.setReadingMode(.guided, for: mainID)
-        model.setGuidePosition(.comparison, for: mainID)
-        model.setTeachBackAnswer("Private scratch answer.", for: .evidence, paperID: mainID)
         model.setReadingMode(.fullDigest, for: mainID)
         model.setReadingMode(.guided, for: mainID)
         check(model.readingExperience.mode(for: mainID) == .guided &&
-              model.readingExperience.mode(for: otherID) == .focused &&
-              model.readingExperience.guidePositions[mainID] == .comparison &&
-              model.teachBackDrafts[mainID]?[.evidence] == "Private scratch answer.", "Per-paper mode switches retain guide progress and in-memory answers")
+              model.readingExperience.mode(for: otherID) == .focused, "Reading view switches affect only the selected paper")
         let reopened = AppModel()
-        check(reopened.readingExperience == model.readingExperience && reopened.teachBackDrafts.isEmpty, "Reading preferences and progress resume while teach-back remains session-only")
+        check(reopened.readingExperience == model.readingExperience, "Per-paper and default reading preferences persist")
         model.setReadingMode(nil, for: mainID)
-        check(model.readingExperience.mode(for: mainID) == .focused && model.readingExperience.guidePositions[mainID] == .comparison, "Removing an override restores the default without clearing progress")
+        check(model.readingExperience.mode(for: mainID) == .focused, "Removing an override restores the default")
+        let previousPreferences = Data(#"{"version":1,"defaultMode":"focused","paperModes":{"example":"guided"},"guidePositions":{"example":4}}"#.utf8)
+        let decodedPreferences = try JSONDecoder().decode(ReadingExperience.self, from: previousPreferences)
+        check(decodedPreferences.mode(for: "example") == .guided && decodedPreferences.mode(for: "other") == .focused,
+              "Older guide progress files retain reader preferences")
         model.setDefaultReadingMode(.fullDigest)
         let finalArchive = try Data(contentsOf: archiveFile)
         check(originalArchive == finalArchive && model.selectedIssue?.id == issue.id && model.selectedPaper?.id == mainID,
@@ -168,6 +168,17 @@ import AppKit
               ReadingTopic.known.section(in: legacyHeadings)?.excerpt.hasPrefix("Prior work") == true &&
               ReadingTopic.limitations.section(in: legacyHeadings)?.index == 2 &&
               ReadingTopic.evidence.section(in: legacyHeadings) == nil, "Focused view finds legacy and localized headings and leaves unavailable evidence blank")
+        legacyHeadings.methods = "The researchers measured the response in two groups."
+        check(GuidedReadingCard.bigPicture.context(in: legacyHeadings)?.hasPrefix("Prior work") == true &&
+              GuidedReadingCard.experiment.context(in: legacyHeadings) == legacyHeadings.methods &&
+              GuidedReadingCard.result.context(in: legacyHeadings) == nil &&
+              GuidedReadingCard.limits.context(in: legacyHeadings) == "La muestra era pequeña.",
+              "Guided reading draws on saved excerpts and skips unavailable results")
+        let candidateTerms = ["gene", "control", "readout", "染色质", "experiment"].map {
+            JargonEntry(term: $0, explanation: "Fixture definition.")
+        }
+        let usefulTerms = GuidedReadingCard.keyTerms(for: ["A degenerate control readout. 研究染色质结构。 An experiment."], from: candidateTerms)
+        check(usefulTerms.map(\.term) == ["control", "readout", "染色质"], "The guide shows up to three matching glossary terms")
         let storedTerm = JargonEntry(term: "Test cached term", explanation: "Definition already saved.")
         model.state.jargon[issue.papers[0].id] = [storedTerm]
         model.followUpEngine = .lmStudio
