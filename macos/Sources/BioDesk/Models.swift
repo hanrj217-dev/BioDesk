@@ -262,14 +262,14 @@ struct ErrorReport: Identifiable, Equatable {
             return ErrorReport(code: "BD-CX-002", title: "Codex run failed", message: message, workflow: [
                 "Open Settings and run Check connection.",
                 "If connection fails, use Connect Codex and complete the browser sign-in.",
-                "Open the BioDesk library folder and inspect the newest folder under runs for events.jsonl and stderr.txt.",
+                "Open the Paperase library folder and inspect the newest folder under runs for events.jsonl and stderr.txt.",
                 "If the log mentions usage, sandbox, account limits, or an unsupported Codex version, fix that in Codex first and retry the digest."
             ])
         }
         if text.contains("web-search") || text.contains("web search") || text.contains("without recorded") {
             return ErrorReport(code: "BD-CX-003", title: "Source verification failed", message: message, workflow: [
                 "Retry the digest when the network and Codex web search are available.",
-                "Keep the rejected output in the runs folder for review; BioDesk does not add unverified digests.",
+                "Keep the rejected output in the runs folder for review; Paperase does not add unverified digests.",
                 "If this keeps happening, restore the default workflow and run the digest again."
             ])
         }
@@ -282,7 +282,7 @@ struct ErrorReport: Identifiable, Equatable {
         }
         if text.contains("full-text verification was unavailable") {
             return ErrorReport(code: "BD-SRC-001", title: "No fully verified main paper was available", message: message, workflow: [
-                "BioDesk kept your archive unchanged rather than saving an abstract-only summary.",
+                "Paperase kept your archive unchanged rather than saving an abstract-only summary.",
                 "Try again later; recent articles sometimes become fully accessible after their initial posting.",
                 "If this repeats across several days, run Check connection and confirm Codex can search and retrieve original sources."
             ])
@@ -297,7 +297,7 @@ struct ErrorReport: Identifiable, Equatable {
         if text.contains("lm studio") || text.contains("local model") || text.contains("loopback") || text.contains("local address") {
             return ErrorReport(code: "BD-LM-001", title: "LM Studio needs attention", message: message, workflow: [
                 "Open LM Studio 0.4 or newer on this computer and start its local server in Developer.",
-                "In BioDesk Settings, use a loopback address such as http://127.0.0.1:1234.",
+                "In Paperase Settings, use a loopback address such as http://127.0.0.1:1234.",
                 "Download or load a chat model in LM Studio; keep LM Link disabled for on-device inference.",
                 "Refresh models, select the chat model, then test the follow-up engine."
             ])
@@ -306,14 +306,14 @@ struct ErrorReport: Identifiable, Equatable {
             return ErrorReport(code: "BD-DIG-001", title: "Digest format was rejected", message: message, workflow: [
                 "Do not import or save the rejected issue manually.",
                 "If you recently applied a style, reset it in Settings → Digest Style and try again.",
-                "Generate again; BioDesk keeps the rejected response in runs when available."
+                "Generate again; Paperase keeps the rejected response in runs when available."
             ])
         }
         if text.contains("library") || text.contains("preserved") || text.contains("could not read") || text.contains("could not save") || text.contains("permission") {
             return ErrorReport(code: "BD-LIB-001", title: "Library file problem", message: message, workflow: [
-                "Open the BioDesk library folder from Settings.",
+                "Open the Paperase library folder from Settings.",
                 "Back up the library before changing files.",
-                "Move aside only the named broken file, then reopen BioDesk."
+                "Move aside only the named broken file, then reopen Paperase."
             ])
         }
         if text.contains("invalid") || text.contains("not allowed") || text.contains("blocked") || text.contains("only public") {
@@ -323,9 +323,9 @@ struct ErrorReport: Identifiable, Equatable {
                 "Retry after replacing the unsafe value."
             ])
         }
-        return ErrorReport(code: "BD-UNK-000", title: "Unexpected BioDesk problem", message: message, workflow: [
+        return ErrorReport(code: "BD-UNK-000", title: "Unexpected Paperase problem", message: message, workflow: [
             "Retry the action once.",
-            "Restart BioDesk if the same screen remains stuck.",
+            "Restart Paperase if the same screen remains stuck.",
             "Share this code and message with the tester notes so the failing path can be fixed."
         ])
     }

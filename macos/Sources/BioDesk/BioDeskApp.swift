@@ -8,11 +8,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-@main struct BioDeskApp: App {
+@main struct PaperaseApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var model = AppModel()
     var body: some Scene {
-        WindowGroup("BioDesk", id: "library") {
+        WindowGroup("Paperase", id: "library") {
             ContentView().environmentObject(model)
                 .preferredColorScheme(model.appearance == "Dark" ? .dark : model.appearance == "Light" ? .light : nil)
                 .frame(minWidth: 1080, minHeight: 700)
@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             CommandGroup(replacing: .appSettings) { Button("Settings…") { model.showSettings = true }.keyboardShortcut(",", modifiers: .command) }
         }
-        MenuBarExtra("BioDesk", systemImage: "leaf") {
+        MenuBarExtra("Paperase", systemImage: "leaf") {
             MenuContent().environmentObject(model)
         }
     }
@@ -36,11 +36,11 @@ struct MenuContent: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.openWindow) var openWindow
     var body: some View {
-        Button("Open BioDesk") { openWindow(id: "library"); NSApp.activate(ignoringOtherApps: true) }
+        Button("Open Paperase") { openWindow(id: "library"); NSApp.activate(ignoringOtherApps: true) }
         Text(model.automatic ? model.digestSchedule.label() : "Automatic generation is off")
         Button("Generate Today’s Digest") { Task { await model.generate() } }.disabled(model.busy)
         if model.busy { Button("Cancel Request") { model.runner.cancel() } }
         Divider()
-        Button("Quit BioDesk") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button("Quit Paperase") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }

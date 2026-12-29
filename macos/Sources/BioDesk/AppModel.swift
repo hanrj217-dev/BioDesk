@@ -100,7 +100,7 @@ import UniformTypeIdentifiers
             }
             if readyCheck, let library {
                 _ = try await runner.codex.run(prompt: "Reply with exactly: Connected. Do not use tools.", library: library, model: codexModel, seconds: 120)
-                codexConnectionStatus = "Connected to Codex and ready for BioDesk runs"
+                codexConnectionStatus = "Connected to Codex and ready for Paperase runs"
             } else {
                 codexConnectionStatus = CodexConnection.summary(exitStatus: code)
             }
@@ -141,7 +141,10 @@ import UniformTypeIdentifiers
         do {
             let root: URL
             if let override = ProcessInfo.processInfo.environment["BIODESK_LIBRARY"] { root = URL(fileURLWithPath: override) }
-            else { root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("BioDesk") }
+            else {
+                // Keep the library location used by BioDesk so existing archives open after upgrading.
+                root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("BioDesk")
+            }
             let lib = try Library(root: root); library = lib
             state = try lib.readState()
             try refresh()
@@ -265,9 +268,9 @@ import UniformTypeIdentifiers
             }
             if DigestRecovery.needsAlternative(digest) {
                 if interests.isActive {
-                    throw BioError.message("No fully verified main paper was found for your research interests. The search coverage is saved in your local BioDesk library.")
+                    throw BioError.message("No fully verified main paper was found for your research interests. The search coverage is saved in your local Paperase library.")
                 }
-                throw BioError.message("Full-text verification was unavailable for this run. BioDesk did not save an abstract-only issue. The detailed coverage note is saved with this run in your local BioDesk library.")
+                throw BioError.message("Full-text verification was unavailable for this run. Paperase did not save an abstract-only issue. The detailed coverage note is saved with this run in your local Paperase library.")
             }
             if let failure = digest.generatedFormatFailure(language: language) {
                 status = "Verified paper found · repairing the reading format and evidence depth…"
@@ -352,7 +355,7 @@ import UniformTypeIdentifiers
     }
     func exportIssue() {
         guard let digest = selectedIssue else { return }
-        let panel = NSSavePanel(); panel.nameFieldStringValue = "BioDesk-\(digest.date).md"; panel.allowedContentTypes = [.plainText]
+        let panel = NSSavePanel(); panel.nameFieldStringValue = "Paperase-\(digest.date).md"; panel.allowedContentTypes = [.plainText]
         if panel.runModal() == .OK, let u = panel.url {
             do { try digest.markdown.write(to: u, atomically: true, encoding: .utf8) } catch { self.error = ErrorReport.from(error) }
         }

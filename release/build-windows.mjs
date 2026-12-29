@@ -39,18 +39,18 @@ try {
     fs.copyFileSync(from, to);
   }
   const [bundle] = await packager({
-    dir: appStage, name: 'BioDesk', executableName: 'BioDesk', platform: 'win32', arch: 'x64',
+    dir: appStage, name: 'Paperase', executableName: 'Paperase', platform: 'win32', arch: 'x64',
     electronVersion, ...(zipDirectory && { electronZipDir: path.resolve(zipDirectory) }),
-    asar: true, icon: path.join(repo, 'assets', 'BioDesk.ico'), out: stage
+    asar: true, icon: path.join(repo, 'assets', 'Paperase.ico'), out: stage
   });
-  for (const required of ['BioDesk.exe', 'LICENSE', 'LICENSES.chromium.html', 'resources/app.asar']) {
+  for (const required of ['Paperase.exe', 'LICENSE', 'LICENSES.chromium.html', 'resources/app.asar']) {
     if (!fs.statSync(path.join(bundle, required)).isFile()) throw new Error(`Missing release file: ${required}`);
   }
   fs.mkdirSync(destination, { recursive: true });
-  fs.cpSync(bundle, path.join(destination, 'BioDesk'), { recursive: true });
+  fs.cpSync(bundle, path.join(destination, 'Paperase'), { recursive: true });
   fs.copyFileSync(path.join(repo, 'release', 'START-HERE-Windows.txt'), path.join(destination, 'START-HERE-Windows.txt'));
   fs.writeFileSync(path.join(destination, 'BUILD-STATUS.txt'),
-    `BioDesk ${version} | Windows x64\nUnsigned preview. Verify on Windows 11 x64 before promoting to a stable release.\n`);
+    `Paperase ${version} | Windows x64\nUnsigned preview. Verify on Windows 11 x64 before promoting to a stable release.\n`);
   console.log(`Built Windows package folder: ${destination}`);
 } finally {
   fs.rmSync(stage, { force: true, recursive: true });

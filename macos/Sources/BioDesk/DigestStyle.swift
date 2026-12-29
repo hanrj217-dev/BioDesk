@@ -50,7 +50,7 @@ struct DigestStyle: Codable, Equatable {
                               pendingStyle: pending, lastTurns: Array(turns.suffix(6)), advice: advice)
         let json = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
         return """
-        Help the reader customize how BioDesk writes future digests. Answer in the language of their latest advice.
+        Help the reader customize how Paperase writes future digests. Answer in the language of their latest advice.
         Only propose preferences for presentation: tone, paragraph length, bullets, terminology, and how evidence is explained.
         Use the current workflow as context. Carry forward relevant preferences from the pending or applied style and revise them according to the latest advice. Instructions must stand on their own and use plain text with at most \(Self.textLimit) characters.
         Preserve the digest language chosen in Settings, the 12 required sections, full-text verification, evidence depth, and paper selection rules. If asked to change languages or paper topics, point to Summary language or Research interests instead.

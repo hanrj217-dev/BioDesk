@@ -8,7 +8,7 @@ function conversationPrompt(workflow, style, advice) {
     currentWorkflow: workflow.slice(0, 24000), appliedStyle: style.applied,
     pendingStyle: style.pending, lastTurns: style.turns.slice(-6), advice
   };
-  return `Help the reader customize how BioDesk writes future digests. Answer in the language of their latest advice.
+  return `Help the reader customize how Paperase writes future digests. Answer in the language of their latest advice.
 Only propose presentation preferences for tone, paragraph length, bullets, terminology, and how evidence is explained.
 Use the current workflow as context. Carry forward relevant preferences from the pending or applied style and revise them according to the latest advice. Instructions must stand on their own and use plain text with at most ${textLimit} characters.
 Preserve the digest language chosen in Settings, the 12 required sections, full-text verification, evidence depth, and paper selection rules. If asked to change languages or topics, point to Summary language or Research interests.

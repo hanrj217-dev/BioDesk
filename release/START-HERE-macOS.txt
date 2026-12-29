@@ -1,12 +1,12 @@
-BioDesk for macOS
+Paperase for macOS
 
 Requirements: macOS 13 or later, Apple Silicon or Intel. See BUILD-STATUS.txt for this download's signing status.
 
 1. Extract the ZIP.
-2. Quit an existing BioDesk instance. Move BioDesk.app into Applications. Replace the previous app if you are upgrading.
-3. In BioDesk Settings, connect the official Codex CLI with your own account. Daily digests use Codex.
+2. Quit Paperase or the earlier BioDesk app. Move Paperase.app into Applications. If you are upgrading from BioDesk, replace the old BioDesk.app with Paperase.app.
+3. In Paperase Settings, connect the official Codex CLI with your own account. Daily digests use Codex.
 4. Use Research interests in the sidebar to pick fields and optional topics. Only matching issues filters your archive.
-5. For local follow-ups, start the LM Studio local API under Developer. Select LM Studio and refresh the chat models in BioDesk. Keep LM Link disabled for on-device inference.
+5. For local follow-ups, start the LM Studio local API under Developer. Select LM Studio and refresh the chat models in Paperase. Keep LM Link disabled for on-device inference.
 
 Your existing library and settings are kept in your user account. The installer archive contains no personal library or account credentials. Open the library folder from Settings for backups.
 

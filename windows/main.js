@@ -9,6 +9,13 @@ const fieldGlossary=require('./field-glossary');
 const digestStyle=require('./digest-style');
 const {digestPrompt,recoveryPrompt,repairPrompt,depthFailure,restoreHeadingNumbers}=require('./digest');
 
+if(process.platform==='win32'){
+ // Keep the existing BioDesk profile when Electron switches to the new product name.
+ const profile=path.join(app.getPath('appData'),'biodesk-windows');
+ fs.mkdirSync(profile,{recursive:true});
+ app.setPath('userData',profile);
+}
+
 let win,tray,library,issues=[],settings,runner,timer,busy=false,status='',error=null,authenticated=false,quitting=false;
 const defaults={automatic:false,summaryLanguage:'en',followUp:'codex',lmStudioHost:'http://127.0.0.1:1234',lmStudioModel:'',codexPath:'',codexModel:'',attempt:null,researchInterests:interests.empty()};
 const root=()=>process.env.BIODESK_TEST_USER_DATA?path.resolve(process.env.BIODESK_TEST_USER_DATA):path.join(app.getPath('userData'),'Library');
@@ -41,20 +48,20 @@ function publicIssues(){
 function snapshot(){return {issues:publicIssues(),reader:library.reader,settings:publicSettings(),busy,status,error,today:dayKey()};}
 function emit(){if(win&&!win.isDestroyed())win.webContents.send('biodesk:change',snapshot());}
 function classifyError(value){
- const message=value instanceof Error?value.message:String(value||'Unexpected BioDesk problem.');
+ const message=value instanceof Error?value.message:String(value||'Unexpected Paperase problem.');
  const text=message.toLowerCase();
  const make=(code,title,workflow)=>({code,title,message,workflow,summary:`${code} - ${title}: ${message}`});
  if(text.includes('codex cli was not found')||text.includes('install codex')||text.includes('choose codex')||text.includes('codex.exe'))return make('BD-CX-001','Codex is not connected',['Open Settings, then use Sign in to Codex or Check connection.','If Codex is installed in a custom location, choose the native codex.exe under Advanced Codex options.','Run the connection check again before starting a daily digest.']);
- if(text.includes('codex exited')||text.includes('codex test failed')||text.includes('not logged in')||text.includes('available usage')||text.includes('login'))return make('BD-CX-002','Codex run failed',['Open Settings and run Check connection.','If connection fails, use Sign in to Codex and complete the browser sign-in.','Open the BioDesk library folder from Settings, then inspect the newest folder under runs for events.jsonl and stderr.txt.','If the log mentions usage, sandbox, account limits, or an unsupported Codex version, fix that in Codex first and retry the digest.']);
- if(text.includes('web search')||text.includes('web-search')||text.includes('without recorded'))return make('BD-CX-003','Source verification failed',['Retry the digest when the network and Codex web search are available.','Keep the rejected output in the runs folder for review; BioDesk does not add unverified digests.','If this keeps happening, restore the default workflow and run the digest again.']);
+ if(text.includes('codex exited')||text.includes('codex test failed')||text.includes('not logged in')||text.includes('available usage')||text.includes('login'))return make('BD-CX-002','Codex run failed',['Open Settings and run Check connection.','If connection fails, use Sign in to Codex and complete the browser sign-in.','Open the Paperase library folder from Settings, then inspect the newest folder under runs for events.jsonl and stderr.txt.','If the log mentions usage, sandbox, account limits, or an unsupported Codex version, fix that in Codex first and retry the digest.']);
+ if(text.includes('web search')||text.includes('web-search')||text.includes('without recorded'))return make('BD-CX-003','Source verification failed',['Retry the digest when the network and Codex web search are available.','Keep the rejected output in the runs folder for review; Paperase does not add unverified digests.','If this keeps happening, restore the default workflow and run the digest again.']);
  if(text.includes('timed out')||text.includes('cancelled')||text.includes('canceled')||text.includes('another request')||text.includes('already running'))return make('BD-REQ-001','Request interrupted',['Wait for the current operation to stop, or press Cancel once.','Retry from the same screen.','For repeated timeouts, keep the app open and try again on a steadier network.']);
  if(text.includes('lm studio')||text.includes('local model')||text.includes('loopback'))return make('BD-LM-001','LM Studio needs attention',['Start the local server in LM Studio Developer.','Use http://127.0.0.1:1234 or your local server port. Keep LM Link disabled for on-device inference.','Refresh models and select a downloaded chat model, then test the connection.']);
  if(text.includes('no fully verified main paper was found for your research interests'))return make('BD-INT-001','No verified paper matched your interests',['Adjust narrow topics or add a broader field in Research interests.','Try again when more full-text research is available.','See the coverage note in the runs folder.']);
  if(text.includes('full-text verification was unavailable'))return make('BD-SRC-001','No fully verified main paper was available',['Try again later when more full-text research is available.','See the coverage note in the runs folder.']);
- if(text.includes('digest')||text.includes('paper')||text.includes('json')||text.includes('schema')||text.includes('issue')||text.includes('date'))return make('BD-DIG-001','Digest format was rejected',['Do not import or save the rejected issue manually.','If you recently applied a style, reset it in Settings → Digest Style and try again.','Generate again; BioDesk keeps the rejected response in runs when available.']);
- if(text.includes('library')||text.includes('preserved')||text.includes('could not read')||text.includes('could not save')||text.includes('permission'))return make('BD-LIB-001','Library file problem',['Open the BioDesk library folder from Settings.','Back up the library before changing files.','Move aside only the named broken file, then reopen BioDesk.']);
+ if(text.includes('digest')||text.includes('paper')||text.includes('json')||text.includes('schema')||text.includes('issue')||text.includes('date'))return make('BD-DIG-001','Digest format was rejected',['Do not import or save the rejected issue manually.','If you recently applied a style, reset it in Settings → Digest Style and try again.','Generate again; Paperase keeps the rejected response in runs when available.']);
+ if(text.includes('library')||text.includes('preserved')||text.includes('could not read')||text.includes('could not save')||text.includes('permission'))return make('BD-LIB-001','Library file problem',['Open the Paperase library folder from Settings.','Back up the library before changing files.','Move aside only the named broken file, then reopen Paperase.']);
  if(text.includes('invalid')||text.includes('not allowed')||text.includes('blocked')||text.includes('only public')||text.includes('unsafe'))return make('BD-SEC-001','Safety check blocked the action',['Use only the allowed local address, executable, file, or HTTP(S) link.','Check the setting or imported file for typos.','Retry after replacing the unsafe value.']);
- return make('BD-UNK-000','Unexpected BioDesk problem',['Retry the action once.','Restart BioDesk if the same screen remains stuck.','Share this code and message with the tester notes so the failing path can be fixed.']);
+ return make('BD-UNK-000','Unexpected Paperase problem',['Retry the action once.','Restart Paperase if the same screen remains stuck.','Share this code and message with the tester notes so the failing path can be fixed.']);
 }
 function setStatus(s,e=null){status=s;error=e?classifyError(e):null;emit();}
 function codex(){const exe=findCodex(settings.codexPath);if(!exe)throw Error('Codex CLI was not found. Install Codex or choose codex.exe in Settings.');return exe;}
@@ -162,7 +169,7 @@ async function codexReadyCheck(){
  if(r.stderr)fs.writeFileSync(err,r.stderr,'utf8');
  if(r.code!==0)throw Error('Codex preflight failed with code '+r.code+'. Run log: '+log+'. Stderr: '+err);
  validateEvents(r.stdout,false);
- return {connected:true,detail:'Connected to Codex and ready for BioDesk runs'};
+ return {connected:true,detail:'Connected to Codex and ready for Paperase runs'};
 }
 function bind(name,fn){ipcMain.handle('biodesk:'+name,async(event,...args)=>{try{if(!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error('Invalid window.');return {ok:true,value:await fn(...args)};}catch(e){const report=classifyError(e);setStatus(status||'Action needs attention.',report.message);return {ok:false,error:report};}});}
 function register(){
@@ -209,8 +216,8 @@ function register(){
   if(busy||runner.current)throw Error('Another request is running.');
   const next=digestStyle.empty();atomic(digestStyleFile(),next);return next;
  });
- bind('importIssue',async()=>{const x=await dialog.showOpenDialog(win,{title:'Import BioDesk digest',properties:['openFile'],filters:[{name:'JSON digest',extensions:['json']}]});if(x.canceled)return null;const raw=fs.readFileSync(x.filePaths[0],'utf8');if(raw.length>2_000_000)throw Error('File is too large.');const issue=library.importDigest(JSON.parse(raw));refreshIssues();emit();return issue.date;});
- bind('exportIssue',async date=>{const issue=issues.find(d=>d.date===date);if(!issue)throw Error('Issue not found.');const x=await dialog.showSaveDialog(win,{defaultPath:`BioDesk-${date}.json`,filters:[{name:'JSON issue',extensions:['json']}]});if(x.canceled)return false;fs.writeFileSync(x.filePath,JSON.stringify(issue,null,2),'utf8');return true;});
+ bind('importIssue',async()=>{const x=await dialog.showOpenDialog(win,{title:'Import Paperase digest',properties:['openFile'],filters:[{name:'JSON digest',extensions:['json']}]});if(x.canceled)return null;const raw=fs.readFileSync(x.filePaths[0],'utf8');if(raw.length>2_000_000)throw Error('File is too large.');const issue=library.importDigest(JSON.parse(raw));refreshIssues();emit();return issue.date;});
+ bind('exportIssue',async date=>{const issue=issues.find(d=>d.date===date);if(!issue)throw Error('Issue not found.');const x=await dialog.showSaveDialog(win,{defaultPath:`Paperase-${date}.json`,filters:[{name:'JSON issue',extensions:['json']}]});if(x.canceled)return false;fs.writeFileSync(x.filePath,JSON.stringify(issue,null,2),'utf8');return true;});
  bind('openLink',url=>{const safe=safeURL(requireType(url,'string','URL'));if(!safe)throw Error('Only public HTTP(S) links can be opened.');return shell.openExternal(safe);});
  bind('openLibrary',()=>shell.openPath(root()));
 }
@@ -221,11 +228,11 @@ app.whenReady().then(()=>{
  settings.researchInterests=interests.validate(settings.researchInterests);settings.summaryLanguage=reading.language(settings.summaryLanguage);
  if(saved.followUp==='ollama'||'ollamaHost' in saved||'ollamaModel' in saved)saveSettings();
  runner=new Runner();register();
- win=new BrowserWindow({show:false,width:1480,height:940,minWidth:1050,minHeight:650,title:'BioDesk',backgroundColor:'#f8faf7',webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
+ win=new BrowserWindow({show:false,width:1480,height:940,minWidth:1050,minHeight:650,title:'Paperase',backgroundColor:'#f8faf7',webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',event=>event.preventDefault());win.loadFile(path.join(__dirname,'index.html'));
  win.on('close',event=>{if(!quitting){event.preventDefault();win.hide();}});
  const icon=nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABDUlEQVQ4T6WTMQ6CMBiFr3Ew3sADMDExu4ELeDI5uDg4uDg4mJiYOHkCN+DC5gA3wMnEoyUE6VJN2rb1SL/0vv/8fE1LwzmCLuc45zjkP4gEBwAAgMEv7ixKq0iCEnQwSQvsAXPBRpEAIzAcwAAuJ8H+j5RvqMN20JlKOJAwvMdll1hUqg0/2NMXbZutF5P6uA3ALqYo4luJMw9WqA4QvjK5jUBUOFZpoIlurJ6uQnJrJEQJzY9AvubpnjC8UETEWXfLuLXZwgM61zSguO5eXzGOhrjdTl/KM0sEu3NpwM0tpUrybuEjTDe6uEiSYFx9w8xS89XIDKGKs6x7+6TqH+DKvGynUVhWVtRQ1DvP0qSnKo89PQH0AEE46vn/PfVoAAAAASUVORK5CYII=');
- tray=new Tray(icon);tray.setToolTip('BioDesk');tray.setContextMenu(Menu.buildFromTemplate([{label:'Open BioDesk',click:()=>{win.show();win.focus();checkSchedule();}},{label:'Check for today’s digest',click:()=>checkSchedule()},{type:'separator'},{label:'Quit BioDesk',click:()=>{quitting=true;app.quit();}}]));tray.on('double-click',()=>{win.show();win.focus();});
+ tray=new Tray(icon);tray.setToolTip('Paperase');tray.setContextMenu(Menu.buildFromTemplate([{label:'Open Paperase',click:()=>{win.show();win.focus();checkSchedule();}},{label:'Check for today’s digest',click:()=>checkSchedule()},{type:'separator'},{label:'Quit Paperase',click:()=>{quitting=true;app.quit();}}]));tray.on('double-click',()=>{win.show();win.focus();});
  win.webContents.once('did-finish-load',()=>{emit();setTimeout(checkSchedule,4000);});
  win.once('ready-to-show',()=>win.show());
  timer=setInterval(checkSchedule,60000);powerMonitor.on('resume',checkSchedule);app.on('activate',()=>{win.show();checkSchedule();});

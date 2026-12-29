@@ -47,7 +47,7 @@ struct ContentView: View {
             Spacer()
             HStack {
                 Button { model.importIssue() } label: { Label("Import digest", systemImage: "square.and.arrow.down") }
-                    .help("Import a BioDesk JSON digest")
+                    .help("Import a Paperase JSON digest")
                 Button { model.fontSize = max(13, model.fontSize - 1); model.savePreferences() } label: { Image(systemName: "textformat.size.smaller") }.help("Smaller text")
                 Button { model.fontSize = min(23, model.fontSize + 1); model.savePreferences() } label: { Image(systemName: "textformat.size.larger") }.help("Larger text")
                 Button { model.setReaderZoom(1) } label: { Text("\(Int((model.readerZoom * 100).rounded()))%") }.disabled(abs(model.readerZoom - 1) < 0.005).help("Reset reader zoom to 100%")
@@ -75,7 +75,7 @@ struct SidebarView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "leaf.fill").font(.system(size: 24)).foregroundColor(leafGreen)
-                VStack(alignment: .leading, spacing: 3) { Text("BioDesk").font(.system(size: 25, weight: .semibold, design: .serif)); Text("THE DAILY RESEARCH READER").font(.system(size: 8, weight: .medium)).tracking(1.2).foregroundColor(.secondary) }
+                VStack(alignment: .leading, spacing: 3) { Text("Paperase").font(.system(size: 25, weight: .semibold, design: .serif)); Text("THE DAILY RESEARCH READER").font(.system(size: 8, weight: .medium)).tracking(1.2).foregroundColor(.secondary) }
             }.padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 25)
             HStack { Image(systemName: "magnifyingglass").foregroundColor(.secondary); TextField("Search your library", text: $model.search).textFieldStyle(.plain) }.padding(10).background(Color.primary.opacity(0.045)).cornerRadius(7).padding(.horizontal, 16)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
@@ -473,7 +473,7 @@ struct PreferencesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 HStack {
-                    Text("BioDesk settings").font(.system(size: 27, design: .serif))
+                    Text("Paperase settings").font(.system(size: 27, design: .serif))
                     Spacer()
                     Button("Done") { model.savePreferences(); model.showSettings = false }
                 }
@@ -500,7 +500,7 @@ struct PreferencesView: View {
                 Button("Check connection") { Task { await model.checkCodexConnection(readyCheck: true) } }
                 if model.checkingCodex { ProgressView().controlSize(.small) }
             }.disabled(model.checkingCodex || model.busy)
-            Text("Sign in with your own Codex account. BioDesk uses this connection for every daily issue; it never reads or stores your login credentials.").font(.callout).foregroundColor(.secondary)
+            Text("Sign in with your own Codex account. Paperase uses this connection for every daily issue; it never reads or stores your login credentials.").font(.callout).foregroundColor(.secondary)
             Picker("Summary language", selection: $model.summaryLanguage) {
                 ForEach(SummaryLanguage.allCases) { language in Text(language.label).tag(language) }
             }.onChange(of: model.summaryLanguage) { _ in model.savePreferences() }.disabled(model.busy)
@@ -523,12 +523,12 @@ struct PreferencesView: View {
                     }
                     Text(model.digestSchedule.label()).font(.caption).foregroundColor(.secondary)
                 }.disabled(!model.automatic)
-                Text("When BioDesk stays open in the menu bar, it catches up after your Mac wakes. Closing the window leaves it running.").font(.callout).foregroundColor(.secondary)
+                Text("When Paperase stays open in the menu bar, it catches up after your Mac wakes. Closing the window leaves it running.").font(.callout).foregroundColor(.secondary)
             }
             Group {
-                Toggle("Open BioDesk at login", isOn: $login).onChange(of: login) { enabled in
+                Toggle("Open Paperase at login", isOn: $login).onChange(of: login) { enabled in
                     do { if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
-                    catch { notice = "Could not change login startup. Add BioDesk in System Settings → General → Login Items." }
+                    catch { notice = "Could not change login startup. Add Paperase in System Settings → General → Login Items." }
                 }
                 DisclosureGroup("Advanced Codex options") {
                     VStack(alignment: .leading, spacing: 10) {
@@ -595,7 +595,7 @@ struct PreferencesView: View {
             HStack {
                 Button("Open library folder") { if let u = model.library?.root { NSWorkspace.shared.open(u) } }
                 Spacer()
-                Text("BioDesk " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")).font(.caption).foregroundColor(.secondary)
+                Text("Paperase " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")).font(.caption).foregroundColor(.secondary)
             }
             if !notice.isEmpty { Text(notice).font(.caption).foregroundColor(.secondary) }
         }

@@ -1,8 +1,9 @@
 {
   "name": "biodesk-windows",
-  "version": "0.8.0",
+  "productName": "Paperase",
+  "version": "0.8.1",
   "private": true,
-  "description": "BioDesk biology digest reader for Windows",
+  "description": "Paperase biology digest reader for Windows",
   "main": "main.js",
   "scripts": {"start": "electron .", "test": "node --test"},
   "engines": {"node": ">=20"},

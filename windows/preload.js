@@ -4,7 +4,7 @@ const methods=['snapshot','openIssue','markRead','bookmark','chat','ask','explai
 async function invoke(name,args){
  const response=await ipcRenderer.invoke('biodesk:'+name,...args);
  if(response&&response.ok===false){
-  const error=new Error(response.error?.summary||response.error?.message||'BioDesk action failed.');
+  const error=new Error(response.error?.summary||response.error?.message||'Paperase action failed.');
   error.report=response.error;
   throw error;
  }

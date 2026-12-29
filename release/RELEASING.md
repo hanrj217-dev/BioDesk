@@ -1,4 +1,4 @@
-# Building and releasing BioDesk
+# Building and releasing Paperase
 
 Run commands from the repository root. Put only source and project documentation in Git. Upload ZIP archives and their checksums as separate [GitHub Release assets](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
 
@@ -10,7 +10,7 @@ For ordinary public distribution, obtain a Developer ID Application certificate 
 
 ## Windows 11 x64
 
-Use Node.js 22 or newer. Run `npm --prefix release ci --ignore-scripts`, `npm --prefix windows test`, and `node --test release/packaging.test.mjs`. Build with `node release/build-windows.mjs`. The resulting `dist/windows-x64-<version>/` folder contains the runnable `BioDesk` directory, a start guide, and `BUILD-STATUS.txt`. Zip the folder's contents so each item is at the top level of the ZIP. Retain the bundled Electron and Chromium notices.
+Use Node.js 22 or newer. Run `npm --prefix release ci --ignore-scripts`, `npm --prefix windows test`, and `node --test release/packaging.test.mjs`. Build with `node release/build-windows.mjs`. The resulting `dist/windows-x64-<version>/` folder contains the runnable `Paperase` directory, a start guide, and `BUILD-STATUS.txt`. Zip the folder's contents so each item is at the top level of the ZIP. Retain the bundled Electron and Chromium notices.
 
 Sign the Windows executable using an Authenticode signing service or certificate and a trusted timestamp before promoting the build to stable. Verify the published executable with SignTool and update `BUILD-STATUS.txt` to reflect the signing result before creating the ZIP. Run the extracted build on Windows 11 x64 and verify startup, user-specific Codex login, issue generation, local follow-ups, and library migration. See [Microsoft SignTool](https://learn.microsoft.com/en-us/windows/desktop/seccrypto/signtool) and [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
 
