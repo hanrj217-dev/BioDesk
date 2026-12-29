@@ -305,7 +305,7 @@ struct ErrorReport: Identifiable, Equatable {
         if text.contains("digest") || text.contains("paper") || text.contains("schema") || text.contains("json") || text.contains("issue") || text.contains("date") {
             return ErrorReport(code: "BD-DIG-001", title: "Digest format was rejected", message: message, workflow: [
                 "Do not import or save the rejected issue manually.",
-                "If you recently applied a style, reset it in Settings → Change to my style and try again.",
+                "If you recently applied a style, reset it in Settings → Digest Style and try again.",
                 "Generate again; BioDesk keeps the rejected response in runs when available."
             ])
         }

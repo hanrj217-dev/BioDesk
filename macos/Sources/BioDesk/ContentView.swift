@@ -478,6 +478,7 @@ struct PreferencesView: View {
                     Button("Done") { model.savePreferences(); model.showSettings = false }
                 }
                 digestSettings
+                styleSettings
                 followUpSettings
                 displaySettings
             }.padding(28)
@@ -500,13 +501,9 @@ struct PreferencesView: View {
                 if model.checkingCodex { ProgressView().controlSize(.small) }
             }.disabled(model.checkingCodex || model.busy)
             Text("Sign in with your own Codex account. BioDesk uses this connection for every daily issue; it never reads or stores your login credentials.").font(.callout).foregroundColor(.secondary)
-            HStack {
-                Picker("Summary language", selection: $model.summaryLanguage) {
-                    ForEach(SummaryLanguage.allCases) { language in Text(language.label).tag(language) }
-                }.onChange(of: model.summaryLanguage) { _ in model.savePreferences() }.disabled(model.busy)
-                Spacer()
-                Button("Change to my style") { showStyle = true }
-            }
+            Picker("Summary language", selection: $model.summaryLanguage) {
+                ForEach(SummaryLanguage.allCases) { language in Text(language.label).tag(language) }
+            }.onChange(of: model.summaryLanguage) { _ in model.savePreferences() }.disabled(model.busy)
             ResearchInterestsControls()
                 .padding(14).background(leafGreen.opacity(0.055)).cornerRadius(8)
             VStack(alignment: .leading, spacing: 10) {
@@ -540,6 +537,15 @@ struct PreferencesView: View {
                     }.padding(.top, 10)
                 }.disabled(model.busy)
             }
+        }
+    }
+    private var styleSettings: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Divider()
+            Text("Digest Style").font(.system(size: 18, weight: .semibold)).foregroundColor(leafGreen)
+            Text("Customize the tone, structure, and wording of future digests. Review suggestions before applying them.")
+                .font(.callout).foregroundColor(.secondary)
+            Button("Customize digest style…") { showStyle = true }
         }
     }
     private var scheduleTime: Binding<Date> {

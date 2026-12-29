@@ -9,7 +9,7 @@ struct DigestStyleConversationView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Change to my style").font(.system(size: 26, design: .serif))
+                Text("Digest Style").font(.system(size: 26, design: .serif))
                 Spacer()
                 Button("Done") { dismiss() }
             }

@@ -13,7 +13,7 @@ BioDesk is a desktop research reader that turns recent biology literature into a
 - **Discover beyond your niche.** Three shorter paper highlights help you keep an eye on the wider world of biology.
 - **Ask a follow-up.** Continue the discussion with Codex, or connect LM Studio for local-model follow-ups.
 - **Look up field-specific terms.** Open the Field glossary in a paper, or select a term and choose Explain Jargon. Built-in definitions are available offline in English, Simplified Chinese, and Spanish.
-- **Make the digest yours.** Choose the summary language in Settings. Use **Change to my style** to tell Codex how you like to read, then review and apply its suggestion.
+- **Make the digest yours.** Choose the summary language under **Daily digest** in Settings. Open **Digest Style** to tell Codex how you like to read, then review and apply its suggestion.
 - **Bring your own issues.** Import a BioDesk JSON digest from the reader toolbar and find it under **Imported digest** in the archive.
 - **Build a reading habit.** Schedule daily generation, save issues to your local library, highlight text, and filter past issues by your research interests.
 
@@ -23,8 +23,8 @@ BioDesk is designed to help you decide which papers deserve your time. AI summar
 
 | Platform | Download | Release notes and checksum |
 | --- | --- | --- |
-| macOS 13+ · Apple Silicon / Intel | [v0.5.7 macOS universal preview](https://github.com/hanrj217-dev/BioDesk/releases/download/v0.5.7-preview.1/BioDesk-macOS-universal-0.5.7-preview.zip) | [macOS release](https://github.com/hanrj217-dev/BioDesk/releases/tag/v0.5.7-preview.1) |
-| Windows 11 · x64 | [v0.5.5 Windows portable preview](https://github.com/hanrj217-dev/BioDesk/releases/download/v0.5.5-preview.1/BioDesk-Windows-x64-0.5.5-preview.zip) | [Windows release](https://github.com/hanrj217-dev/BioDesk/releases/tag/v0.5.5-preview.1) |
+| macOS 13+ · Apple Silicon / Intel | [v0.8.0 macOS universal preview](https://github.com/hanrj217-dev/BioDesk/releases/download/v0.8.0-preview.1/BioDesk-macOS-universal-0.8.0-preview.zip) | [macOS notes](https://github.com/hanrj217-dev/BioDesk/releases/tag/v0.8.0-preview.1) |
+| Windows 11 · x64 | [v0.8.0 Windows portable preview](https://github.com/hanrj217-dev/BioDesk/releases/download/v0.8.0-preview.1/BioDesk-Windows-x64-0.8.0-preview.zip) | [Windows notes](https://github.com/hanrj217-dev/BioDesk/releases/tag/v0.8.0-preview.1) |
 
 Extract the ZIP and follow the included `START-HERE` guide. The macOS build is locally signed but not notarized; the Windows build is unsigned. Your operating system or institution may block these preview builds. Native Windows and Intel Mac testing is still pending.
 
