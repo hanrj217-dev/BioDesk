@@ -4,7 +4,7 @@ Run commands from the repository root. Put only source and project documentation
 
 ## macOS
 
-Install Xcode or its Command Line Tools. Run `bash macos/check.sh`, then `bash macos/build.sh`. The ZIP in `dist/` contains a universal app for Apple Silicon and Intel. The default build is locally signed for preview.
+Install Xcode or its Command Line Tools. Run `bash macos/check.sh`, then `bash macos/build.sh`. The ZIP in `dist/` contains a universal app for Apple Silicon and Intel. The default build is ad hoc signed and uses the `-preview` filename suffix. Set `BIODESK_RELEASE=1` to use the release filename. Signing status is recorded separately in `BUILD-STATUS.txt`.
 
 For ordinary public distribution, obtain a Developer ID Application certificate and configure a local `notarytool` Keychain profile. Set `BIODESK_DEVELOPER_ID` and `BIODESK_NOTARY_PROFILE` when running the same build command. The build enables the hardened runtime, signs with a secure timestamp, submits to Apple, staples the ticket, and checks the result. Keep signing credentials outside the repository. See [Apple’s notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 
@@ -18,4 +18,4 @@ Sign the Windows executable using an Authenticode signing service or certificate
 
 1. Test the extracted archives on the target operating systems, including a fresh user account and an upgrade with an existing library. Check scheduling after sleep and after opening the app past the configured time.
 2. Check that each bundle contains only app files and distribution documentation. Inspect default instructions and confirm that no personal library, logs, settings, or credentials are present.
-3. Compute SHA-256 checksums for the final ZIPs and upload `SHA256SUMS.txt` alongside them. Use a GitHub draft prerelease until the downloads and notes have been reviewed.
+3. Compute SHA-256 checksums for the final ZIPs and upload `SHA256SUMS.txt` alongside them. Use a GitHub draft until the downloads and notes have been reviewed.

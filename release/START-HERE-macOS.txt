@@ -6,7 +6,9 @@ Requirements: macOS 13 or later, Apple Silicon or Intel. See BUILD-STATUS.txt fo
 2. Quit Paperase or the earlier BioDesk app. Move Paperase.app into Applications. If you are upgrading from BioDesk, replace the old BioDesk.app with Paperase.app.
 3. In Paperase Settings, connect the official Codex CLI with your own account. Daily digests use Codex.
 4. Use Research interests in the sidebar to pick fields and optional topics. Only matching issues filters your archive.
-5. For local follow-ups, start the LM Studio local API under Developer. Select LM Studio and refresh the chat models in Paperase. Keep LM Link disabled for on-device inference.
+5. Choose a language in Settings. This switches the interface and sets the language for new digests. Codex translates the open issue when needed. Use Show original to switch back to the saved source notes.
+6. Below any paper's title, choose Guided, Focused, or Full digest. Supporting notes open when you click anywhere on their button.
+7. For local follow-ups, start the LM Studio local API under Developer. Select LM Studio and refresh the chat models in Paperase. Keep LM Link disabled for on-device inference.
 
 Your existing library and settings are kept in your user account. The installer archive contains no personal library or account credentials. Open the library folder from Settings for backups.
 

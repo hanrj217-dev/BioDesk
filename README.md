@@ -11,11 +11,12 @@ Paperase is a desktop research reader that turns recent biology literature into 
 ## Why Paperase?
 
 - **Your science, your feed.** Pick research fields and enter your own topics, from chromatin biology to cell-free protein expression.
-- **Dive into the evidence.** The featured paper gets a structured walkthrough of its experimental logic, methods, findings, controls, limitations, and implications. Each issue links back to the original literature.
+- **Read at your own pace.** On macOS, choose Guided for a beginner-friendly walkthrough, Focused for key excerpts, or Full digest for the complete analysis. Open supporting notes and follow the original paper link to check the evidence.
 - **Discover beyond your niche.** Three shorter paper highlights help you keep an eye on the wider world of biology.
 - **Ask a follow-up.** Continue the discussion with Codex, or connect LM Studio for local-model follow-ups.
 - **Look up field-specific terms.** Open the Field glossary in a paper, or select a term and choose Explain Jargon. Built-in definitions are available offline in English, Simplified Chinese, and Spanish.
-- **Make the digest yours.** Choose the summary language under **Daily digest** in Settings. Open **Digest Style** to tell Codex how you like to read, then review and apply its suggestion.
+- **Read in your language.** On macOS, choose English, Simplified Chinese, or Spanish in **Settings → Language**. The app switches languages and, when needed, uses Codex to translate the open digest. Paperase saves the translation separately so you can return to the original. The Windows preview offers a language choice for new digests under **Daily digest**.
+- **Make the digest yours.** Open **Digest Style** to tell Codex how you like to read, then review and apply its suggestion.
 - **Bring your own issues.** Import a Paperase JSON digest from the reader toolbar and find it under **Imported digest** in the archive.
 - **Build a reading habit.** Schedule daily generation, save issues to your local library, highlight text, and filter past issues by your research interests.
 
@@ -25,10 +26,10 @@ Paperase is designed to help you decide which papers deserve your time. AI summa
 
 | Platform | Download | Release notes and checksum |
 | --- | --- | --- |
-| macOS 13+ · Apple Silicon / Intel | [v0.8.1 macOS universal preview](https://github.com/hanrj217-dev/Paperase/releases/download/v0.8.1-preview.1/Paperase-macOS-universal-0.8.1-preview.zip) | [macOS notes](https://github.com/hanrj217-dev/Paperase/releases/tag/v0.8.1-preview.1) |
+| macOS 13+ · Apple Silicon / Intel | [Paperase 0.9 for macOS](https://github.com/hanrj217-dev/Paperase/releases/download/v0.9.0/Paperase-macOS-universal-0.9.0.zip) | [macOS notes](https://github.com/hanrj217-dev/Paperase/releases/tag/v0.9.0) |
 | Windows 11 · x64 | [v0.8.1 Windows portable preview](https://github.com/hanrj217-dev/Paperase/releases/download/v0.8.1-preview.1/Paperase-Windows-x64-0.8.1-preview.zip) | [Windows notes](https://github.com/hanrj217-dev/Paperase/releases/tag/v0.8.1-preview.1) |
 
-Extract the ZIP and follow the included `START-HERE` guide. The macOS build is locally signed but not notarized; the Windows build is unsigned. Your operating system or institution may block these preview builds. Native Windows and Intel Mac testing is still pending.
+Extract the ZIP and follow the included `START-HERE` guide. The macOS ZIP is ad hoc signed and unnotarized. The Windows preview is unsigned. Your operating system or institution may block either download.
 
 ## Your first issue in five steps
 
@@ -44,7 +45,7 @@ Daily generation requires Codex and your own account; your account's usage limit
 
 Paperase stores issues, highlights, reading state, and discussion history on your computer. Use the library shortcut in Settings to back up your reading collection.
 
-Codex processes daily generation and any Codex follow-up questions; with local LM Studio follow-ups, the question and paper context go to the local server (keep LM Link disabled for on-device inference). Read the [privacy details](PRIVACY.md) before using research material you cannot share externally.
+Codex processes daily generation, requested translations, and any Codex follow-up questions. With local LM Studio follow-ups, the question and paper context go to the local server (keep LM Link disabled for on-device inference). Read the [privacy details](PRIVACY.md) before using research material you cannot share externally.
 
 ## For developers
 
@@ -53,7 +54,3 @@ The macOS app is built with SwiftUI. The Windows app uses Electron. See [Buildin
 ---
 
 **Made for curious biologists.** Better questions begin with better reading. If you find an issue or have an idea, share it in [GitHub Issues](https://github.com/hanrj217-dev/Paperase/issues).
-
-### A more approachable reading experience
-
-Choose **English**, **简体中文**, or **Español** under **Settings → Daily digest → Summary language** before generating a new digest. The preference is saved for automatic and manual generation; previous issues keep their original language and source metadata. The main paper starts with a shorter conceptual primer and a plain-language jargon glossary. Select a term in a paper and choose **Explain Jargon** (macOS right-click or Windows selection button); Paperase uses your chosen follow-up engine and adds the definition to that paper's local glossary. Citation and source coverage are grouped under the main paper instead of interrupting it.

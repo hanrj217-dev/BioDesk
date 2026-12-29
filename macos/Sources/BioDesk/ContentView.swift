@@ -148,8 +148,8 @@ struct ReaderView: View {
             VStack(alignment: .leading, spacing: 24) {
                 HStack { Text(model.t("DAILY BIOLOGY")).tracking(2); Rectangle().frame(height: 1).opacity(0.25) }.font(.system(size: 10, weight: .semibold)).foregroundColor(leafGreen)
                 Text(digest.readerTitle).font(.system(size: 34, weight: .regular, design: .serif)).fixedSize(horizontal: false, vertical: true)
-                if !digest.readerStory.isEmpty { MarkdownText(text: digest.readerStory, size: model.fontSize + 1).foregroundColor(.secondary) }
                 digestTranslation
+                if !digest.readerStory.isEmpty { MarkdownText(text: digest.readerStory, size: model.fontSize + 1).foregroundColor(.secondary) }
                 ForEach(digest.papers) { paper in
                     PaperView(paper: paper, language: model.summaryLanguage, imported: digest.isImported)
                     if paper.role == "main" {
@@ -177,7 +177,8 @@ struct ReaderView: View {
         if model.translatedIssue != nil {
             HStack {
                 if !model.showOriginalIssue {
-                    Label(model.t("Translated with Codex"), systemImage: "globe").foregroundColor(.secondary)
+                    Label(model.t("Translated with Codex") + " · " + model.summaryLanguage.label, systemImage: "globe")
+                        .foregroundColor(.secondary)
                 }
                 Spacer()
                 Button(model.t(model.showOriginalIssue ? "Show translation" : "Show original")) {
@@ -185,11 +186,20 @@ struct ReaderView: View {
                 }
             }.font(.callout)
         } else if (digest.language ?? .english) != model.summaryLanguage {
-            Button {
-                Task { await model.translateCurrentIssue() }
-            } label: {
-                Label(model.t(model.translatingIssue ? "Translating digest…" : "Translate digest"), systemImage: "globe")
-            }.disabled(model.busy)
+            HStack {
+                if model.translatingIssue {
+                    ProgressView().controlSize(.small)
+                    Text(model.t("Translating digest…")).foregroundColor(.secondary)
+                } else {
+                    Button {
+                        Task { await model.translateCurrentIssue() }
+                    } label: {
+                        Label(model.t("Translate digest") + " · " + model.summaryLanguage.label, systemImage: "globe")
+                    }
+                    .accessibilityLabel(Text(model.t("Translate digest")))
+                    .disabled(model.busy || model.checkingCodex)
+                }
+            }.font(.callout)
         }
     }
 
@@ -514,9 +524,9 @@ struct PreferencesView: View {
                 }
                 languageSettings
                 digestSettings
+                followUpSettings
                 styleSettings
                 readingSettings
-                followUpSettings
                 displaySettings
             }.padding(28)
         }.frame(width: 680, height: 780)
@@ -533,7 +543,7 @@ struct PreferencesView: View {
                 set: { language in Task { await model.changeLanguage(language) } }
             )) {
                 ForEach(SummaryLanguage.allCases) { language in Text(language.label).tag(language) }
-            }.disabled(model.busy)
+            }.disabled(model.busy || model.checkingCodex)
             Text(model.t("Changes the interface and future digests. Codex translates the open digest when needed."))
                 .font(.callout).foregroundColor(.secondary)
         }
@@ -541,7 +551,7 @@ struct PreferencesView: View {
     private var digestSettings: some View {
         VStack(alignment: .leading, spacing: 14) {
             Divider()
-            Text(model.t("1 · Daily digest")).font(.system(size: 18, weight: .semibold)).foregroundColor(leafGreen)
+            Text(model.t("Daily digest")).font(.system(size: 18, weight: .semibold)).foregroundColor(leafGreen)
             Text(model.t("Connect to Codex")).font(.system(size: 14, weight: .semibold))
             Text(model.t(model.codexConnectionStatus)).font(.callout).foregroundColor(model.codexConnectionStatus.hasPrefix("Connected to Codex") ? leafGreen : .secondary)
             HStack {
@@ -630,7 +640,7 @@ struct PreferencesView: View {
     private var followUpSettings: some View {
         VStack(alignment: .leading, spacing: 14) {
             Divider()
-            Text(model.t("2 · Follow-up questions")).font(.system(size: 18, weight: .semibold)).foregroundColor(leafGreen)
+            Text(model.t("Follow-up questions")).font(.system(size: 18, weight: .semibold)).foregroundColor(leafGreen)
             Picker(model.t("Answer with"), selection: $model.followUpEngine) {
                 ForEach(FollowUpEngine.allCases, id: \.self) { Text(model.t($0 == .codex ? "Codex · online" : "LM Studio · local")).tag($0) }
             }.pickerStyle(.segmented).onChange(of: model.followUpEngine) { _ in model.followUpEngineChanged() }.disabled(model.busy)

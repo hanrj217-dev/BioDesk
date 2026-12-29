@@ -50,8 +50,9 @@ else
         exit 1
     fi
     codesign --force --sign - "$app"
-    status="Locally signed preview. Apple has not notarized this build and Gatekeeper may block it on another Mac."
+    status="Ad hoc signed and unnotarized. Gatekeeper may block the app on another Mac."
     suffix="-preview"
+    if [[ "${BIODESK_RELEASE:-0}" == 1 ]]; then suffix=""; fi
 fi
 codesign --verify --strict --deep "$app"
 cp "$repo/release/START-HERE-macOS.txt" "$stage/portable/"

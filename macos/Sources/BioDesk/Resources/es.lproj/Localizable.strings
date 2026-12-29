@@ -95,7 +95,7 @@
 "Paperase settings" = "Ajustes de Paperase";
 "Language" = "Idioma";
 "Changes the interface and future digests. Codex translates the open digest when needed." = "Cambia el idioma de la interfaz y de los próximos resúmenes. Codex traduce el resumen abierto cuando hace falta.";
-"1 · Daily digest" = "1 · Resumen diario";
+"Daily digest" = "Resumen diario";
 "Connect to Codex" = "Conexión con Codex";
 "Connect Codex" = "Conectar Codex";
 "Check connection" = "Comprobar conexión";
@@ -113,7 +113,7 @@
 "Digest Style" = "Estilo del resumen";
 "Customize the tone, structure, and wording of future digests. Review suggestions before applying them." = "Personaliza el tono, la estructura y la redacción de los próximos resúmenes. Revisa las sugerencias antes de aplicarlas.";
 "Customize digest style…" = "Personalizar el estilo…";
-"2 · Follow-up questions" = "2 · Preguntas de seguimiento";
+"Follow-up questions" = "Preguntas de seguimiento";
 "Codex receives the selected paper notes and recent discussion, and can verify sources online." = "Codex recibe las notas del artículo seleccionado y la conversación reciente, y puede verificar fuentes en línea.";
 "Open LM Studio, start its local server in Developer, and choose a chat model. Keep LM Link disabled for on-device inference." = "Abre LM Studio, inicia su servidor local en Developer y elige un modelo de chat. Mantén LM Link desactivado para usar el modelo en este equipo.";
 "Local model" = "Modelo local";

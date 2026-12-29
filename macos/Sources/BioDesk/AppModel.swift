@@ -99,8 +99,11 @@ import UniformTypeIdentifiers
                 codexConnectionStatus = CodexConnection.summary(exitStatus: code)
                 return
             }
-            if readyCheck, let library {
-                _ = try await runner.codex.run(prompt: "Reply with exactly: Connected. Do not use tools.", library: library, model: codexModel, seconds: 120)
+            if readyCheck, !busy, let library {
+                busy = true
+                defer { busy = false }
+                _ = try await runner.codex.run(prompt: "Reply with exactly: Connected. Do not use tools.", library: library,
+                                               model: codexModel, seconds: 120, webSearch: false)
                 codexConnectionStatus = "Connected to Codex and ready for Paperase runs"
             } else {
                 codexConnectionStatus = CodexConnection.summary(exitStatus: code)
@@ -226,7 +229,7 @@ import UniformTypeIdentifiers
         if markAsRead, let id = date, state.read.insert(id).inserted { persistState() }
     }
     func changeLanguage(_ language: SummaryLanguage) async {
-        guard summaryLanguage != language, !busy else { return }
+        guard summaryLanguage != language, !busy, !checkingCodex else { return }
         summaryLanguage = language
         savePreferences()
         loadTranslation()
@@ -241,7 +244,7 @@ import UniformTypeIdentifiers
         translatedIssue = try? library?.translation(for: source, language: summaryLanguage)
     }
     func translateCurrentIssue() async {
-        guard !busy, let library, let source = selectedIssue, translatedIssue == nil else { return }
+        guard !busy, !checkingCodex, let library, let source = selectedIssue, translatedIssue == nil else { return }
         let language = summaryLanguage
         guard (source.language ?? .english) != language else { return }
         guard CodexRunner.executable() != nil else {
